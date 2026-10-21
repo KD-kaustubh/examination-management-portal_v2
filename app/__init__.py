@@ -18,12 +18,16 @@ def create_app(config_class=Config):
     db.init_app(app)
     login_manager.init_app(app)
 
-    from app import models  # noqa: F401
+    from app.commands import init_db_command
+    from app.db_init import create_tables
     from app.routes import main
 
     app.register_blueprint(main)
+    app.cli.add_command(init_db_command)
 
+    # Only creates missing tables; never drops data. Admin seeding is done
+    # explicitly with `flask init-db`.
     with app.app_context():
-        db.create_all()
+        create_tables()
 
     return app
