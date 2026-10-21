@@ -1,15 +1,16 @@
-"""Database creation and initial Admin seeding.
+"""Table creation and initial Admin seeding (``flask init-db``).
 
-Run with ``flask --app run init-db`` or call ``init_db()`` inside an app context.
-Safe to run repeatedly: tables are only created if missing and an existing
-Admin is never modified.
+Safe to rerun: only missing tables are created and an existing Admin is
+never modified.
 """
 
 import os
 
-from app.extensions import db
+import click
+from flask.cli import with_appcontext
+
 # Importing models registers every table on db.metadata before create_all().
-from app.models import ROLE_ADMIN, User
+from backend.models import ROLE_ADMIN, User, db
 
 MIN_ADMIN_PASSWORD_LENGTH = 8
 
@@ -52,3 +53,17 @@ def init_db():
     db.session.add(admin)
     db.session.commit()
     return admin, True
+
+
+@click.command("init-db")
+@with_appcontext
+def init_db_command():
+    """Create database tables and the initial Admin account if missing."""
+    try:
+        admin, created = init_db()
+    except InitializationError as exc:
+        raise click.ClickException(str(exc))
+    if created:
+        click.echo(f"Database ready. Created Admin account {admin.email}.")
+    else:
+        click.echo(f"Database ready. Admin already exists ({admin.email}); left unchanged.")

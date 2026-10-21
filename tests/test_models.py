@@ -4,7 +4,8 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
-from app.models import (
+from app import load_user
+from backend.models import (
     Booking,
     Course,
     Evaluation,
@@ -13,7 +14,6 @@ from app.models import (
     ExaminerAssignment,
     RubricCriterion,
     User,
-    load_user,
 )
 
 

@@ -1,7 +1,7 @@
 import pytest
 
-from app.db_init import InitializationError, init_db
-from app.models import User
+from backend.db_init import InitializationError, init_db
+from backend.models import User
 
 
 @pytest.fixture

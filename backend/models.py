@@ -1,26 +1,32 @@
 """Database models for the Examination Management Portal.
 
-Datetime convention: every DateTime column stores *naive UTC* values produced
-by ``utcnow()``. SQLite has no timezone-aware type, so we keep one convention
-everywhere and convert to local time only when displaying.
+Datetimes are stored as naive UTC (``utcnow()``); convert only for display.
 
-Enumerated fields are stored as short strings and guarded by CHECK
-constraints, so invalid values are rejected by the database itself.
-
-Rules that need data from other rows (user roles, marks against a criterion's
-maximum, etc.) cannot be expressed as SQLite CHECK constraints. Those are
-enforced in ``validate_integrity()`` methods, which run automatically before
-every flush (see ``_validate_before_flush`` at the bottom of this module).
+Enumerated fields are strings guarded by CHECK constraints. Rules that need
+other rows (roles, marks vs. maximums) live in ``validate_integrity()``,
+which runs before every ORM flush. Bulk ``update()``/``insert()`` and raw
+SQL skip it; only the database constraints apply there.
 """
 
 from datetime import datetime, timezone
 
 from flask_login import UserMixin
+from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import CheckConstraint, ForeignKeyConstraint, Index, UniqueConstraint, event, inspect, text
+from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, validates
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from app.extensions import db, login_manager
+db = SQLAlchemy()
+
+
+@event.listens_for(Engine, "connect")
+def _enable_sqlite_foreign_keys(dbapi_connection, connection_record):
+    # SQLite ignores foreign keys unless this is switched on for each connection.
+    if dbapi_connection.__class__.__module__.startswith("sqlite3"):
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.close()
 
 
 def utcnow():
@@ -28,10 +34,9 @@ def utcnow():
 
 
 def _related(obj, session, relationship, fk_column, model):
-    """Return the related object, using whichever side was changed.
+    """Return the related object from whichever side changed.
 
-    If only the foreign-key id was changed, the loaded relationship still
-    points at the old object, so we must look the new id up instead.
+    If only the foreign-key id changed, a loaded relationship is stale.
     """
     if inspect(obj).attrs[relationship].history.has_changes():
         return getattr(obj, relationship)
@@ -138,11 +143,6 @@ class User(UserMixin, db.Model):
 
     def __repr__(self):
         return f"<User {self.email} ({self.role})>"
-
-
-@login_manager.user_loader
-def load_user(user_id):
-    return db.session.get(User, int(user_id))
 
 
 class Course(db.Model):
@@ -340,16 +340,15 @@ class Booking(db.Model):
             f" OR (status != '{BOOKING_CANCELLED}' AND cancelled_at IS NULL)",
             name="ck_bookings_cancelled_at",
         ),
-        # examination_id is copied from the slot so the one-active-booking rule
-        # can be a database index. This composite key is the only link to the
-        # slot and guarantees examination_id matches the slot's examination.
+        # examination_id is copied from the slot so the rule below can be an
+        # index; this composite key keeps it equal to the slot's examination.
         ForeignKeyConstraint(
             ["slot_id", "examination_id"],
             ["examination_slots.id", "examination_slots.examination_id"],
             name="fk_bookings_slot_exam",
         ),
-        # At most one non-cancelled booking per student per examination.
-        # Cancelled rows are ignored, so booking history is kept.
+        # One non-cancelled booking per student per examination; cancelled
+        # rows are kept as history.
         Index(
             "uq_bookings_one_active_per_exam",
             "student_id",

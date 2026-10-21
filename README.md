@@ -6,19 +6,16 @@ and SQLite.
 ## Project structure
 
 ```
-app/
-  __init__.py      application factory (create_app)
-  extensions.py    SQLAlchemy and LoginManager instances
-  models.py        SQLAlchemy models and integrity checks
-  db_init.py       table creation and initial Admin seeding
-  commands.py      `flask init-db` CLI command
-  routes.py        routes (currently only /health)
-  templates/       Jinja2 templates
-  static/css/      stylesheets
+app.py             creates the Flask app (create_app), Flask-Login setup, entry point
+config.py          configuration classes
+backend/
+  models.py        SQLAlchemy models, relationships and integrity checks
+  controllers.py   routes (currently only /health)
+  db_init.py       table creation, initial Admin seeding, `flask init-db`
+templates/         Jinja2 templates
+static/styles/     stylesheets
 tests/             pytest tests
 instance/          local SQLite database (created automatically, not tracked)
-config.py          configuration classes
-run.py             entry point
 ```
 
 ## Setup (Windows)
@@ -40,7 +37,7 @@ Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` (and optionally `ADMIN_NAME`) in `.env`,
 then run:
 
 ```
-flask --app run init-db
+flask init-db
 ```
 
 This creates any missing tables in `instance/emp.sqlite3` and creates the
@@ -59,13 +56,13 @@ python -m pytest
 ## Running the app
 
 ```
-flask --app run run
+flask run
 ```
 
 or
 
 ```
-python run.py
+python app.py
 ```
 
 Then open http://127.0.0.1:5000/health, which should return `{"status": "ok"}`.

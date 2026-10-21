@@ -1,9 +1,19 @@
 import os
 
 from flask import Flask
+from flask_login import LoginManager
 
-from app.extensions import db, login_manager
+from backend.controllers import main
+from backend.db_init import create_tables, init_db_command
+from backend.models import User, db
 from config import Config
+
+login_manager = LoginManager()
+
+
+@login_manager.user_loader
+def load_user(user_id):
+    return db.session.get(User, int(user_id))
 
 
 def create_app(config_class=Config):
@@ -18,10 +28,6 @@ def create_app(config_class=Config):
     db.init_app(app)
     login_manager.init_app(app)
 
-    from app.commands import init_db_command
-    from app.db_init import create_tables
-    from app.routes import main
-
     app.register_blueprint(main)
     app.cli.add_command(init_db_command)
 
@@ -31,3 +37,7 @@ def create_app(config_class=Config):
         create_tables()
 
     return app
+
+
+if __name__ == "__main__":
+    create_app().run(debug=True)
