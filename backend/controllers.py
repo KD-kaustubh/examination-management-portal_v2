@@ -203,7 +203,43 @@ def logout():
 @main.get("/admin/dashboard")
 @role_required(ROLE_ADMIN)
 def admin_dashboard():
-    return render_template("admin_dashboard.html")
+    pending_count = User.query.filter_by(role=ROLE_EXAMINER, approval_status="pending").count()
+    return render_template("admin_dashboard.html", pending_count=pending_count)
+
+
+@main.get("/admin/examiners")
+@role_required(ROLE_ADMIN)
+def admin_examiners():
+    examiners = User.query.filter_by(role=ROLE_EXAMINER).order_by(User.created_at, User.id).all()
+    pending = [e for e in examiners if e.approval_status == "pending"]
+    reviewed = [e for e in examiners if e.approval_status != "pending"]
+    return render_template("admin_examiners.html", pending=pending, reviewed=reviewed)
+
+
+def set_examiner_status(user_id, status):
+    """Approve or reject one examiner; any other account is refused."""
+    user = db.session.get(User, user_id)
+    if user is None or user.role != ROLE_EXAMINER:
+        flash("Examiner not found.", "danger")
+    elif user.approval_status == status:
+        flash(f"{user.name} is already {status}.", "info")
+    else:
+        user.approval_status = status
+        db.session.commit()
+        flash(f"{user.name} has been {status}.", "success")
+    return redirect(url_for("main.admin_examiners"))
+
+
+@main.post("/admin/examiners/<int:user_id>/approve")
+@role_required(ROLE_ADMIN)
+def approve_examiner(user_id):
+    return set_examiner_status(user_id, "approved")
+
+
+@main.post("/admin/examiners/<int:user_id>/reject")
+@role_required(ROLE_ADMIN)
+def reject_examiner(user_id):
+    return set_examiner_status(user_id, "rejected")
 
 
 @main.get("/examiner/dashboard")

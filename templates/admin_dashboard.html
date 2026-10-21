@@ -3,5 +3,20 @@
 {% block content %}
 <h1 class="h3">Admin dashboard</h1>
 <p>Welcome, {{ current_user.name }}. You are logged in as <strong>{{ current_user.role }}</strong>.</p>
-<p class="text-muted">Admin features will be added in the next milestones.</p>
+
+<div class="card dashboard-card mb-3">
+  <div class="card-body">
+    <h2 class="h5 card-title">Examiners</h2>
+    <p class="card-text">
+      {% if pending_count %}
+        <span class="badge bg-warning text-dark">{{ pending_count }} pending</span> awaiting your approval.
+      {% else %}
+        No examiners are waiting for approval.
+      {% endif %}
+    </p>
+    <a class="btn btn-primary btn-sm" href="{{ url_for('main.admin_examiners') }}">Manage examiners</a>
+  </div>
+</div>
+
+<p class="text-muted">Course and examination management will be added in the next milestones.</p>
 {% endblock %}

@@ -1,6 +1,7 @@
 from datetime import date, time
 
 import pytest
+from helpers import PASSWORD
 
 from app import create_app
 from backend.models import Course, Examination, ExaminationSlot, User
@@ -69,3 +70,30 @@ def make_slot(db, exam, examiner):
         return slot
 
     return _make
+
+
+# Users are created in short app contexts rather than with the `db` fixture,
+# because a request reuses an already-pushed app context, which would let
+# Flask-Login's cached user leak between requests.
+@pytest.fixture
+def create_user(app):
+    def _create(email, role="student", **fields):
+        with app.app_context():
+            user = User(name=fields.pop("name", "Test User"), email=email, password=PASSWORD, role=role, **fields)
+            _db.session.add(user)
+            _db.session.commit()
+            return user.id
+
+    return _create
+
+
+@pytest.fixture
+def users(create_user):
+    create_user("admin@example.com", role="admin")
+    create_user("examiner@example.com", role="examiner", approval_status="approved")
+    create_user("student@example.com", role="student")
+    return {
+        "admin": "admin@example.com",
+        "examiner": "examiner@example.com",
+        "student": "student@example.com",
+    }

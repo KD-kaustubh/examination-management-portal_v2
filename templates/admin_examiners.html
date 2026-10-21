@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Examiners · Examination Management Portal{% endblock %}
+
+{% macro status_form(examiner, action, label, style) %}
+  <form method="post" action="{{ url_for('main.' ~ action ~ '_examiner', user_id=examiner.id) }}" class="d-inline">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit" class="btn btn-{{ style }} btn-sm">{{ label }}</button>
+  </form>
+{% endmacro %}
+
+{% macro examiner_table(examiners) %}
+  <div class="table-responsive">
+    <table class="table table-sm align-middle bg-white">
+      <thead>
+        <tr>
+          <th scope="col">Name</th>
+          <th scope="col">Email</th>
+          <th scope="col">Department</th>
+          <th scope="col">Status</th>
+          <th scope="col">Account</th>
+          <th scope="col">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for examiner in examiners %}
+          <tr>
+            <td>{{ examiner.name }}</td>
+            <td>{{ examiner.email }}</td>
+            <td>{{ examiner.department or "—" }}</td>
+            <td>
+              {% set badge = {"pending": "warning text-dark", "approved": "success", "rejected": "danger"}[examiner.approval_status] %}
+              <span class="badge bg-{{ badge }}">{{ examiner.approval_status|capitalize }}</span>
+            </td>
+            <td>{{ "Active" if examiner.is_active else "Deactivated" }}</td>
+            <td>
+              {% if examiner.approval_status != "approved" %}{{ status_form(examiner, "approve", "Approve", "success") }}{% endif %}
+              {% if examiner.approval_status != "rejected" %}{{ status_form(examiner, "reject", "Reject", "outline-danger") }}{% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endmacro %}
+
+{% block content %}
+<h1 class="h3 mb-3">Examiners</h1>
+
+<h2 class="h5">Pending approval ({{ pending|length }})</h2>
+{% if pending %}
+  {{ examiner_table(pending) }}
+{% else %}
+  <p class="text-muted">No examiners are waiting for approval.</p>
+{% endif %}
+
+<h2 class="h5 mt-4">Reviewed ({{ reviewed|length }})</h2>
+{% if reviewed %}
+  {{ examiner_table(reviewed) }}
+{% else %}
+  <p class="text-muted">No examiners have been reviewed yet.</p>
+{% endif %}
+
+<a href="{{ url_for('main.admin_dashboard') }}">&larr; Back to dashboard</a>
+{% endblock %}

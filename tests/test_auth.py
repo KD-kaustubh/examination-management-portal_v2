@@ -3,26 +3,16 @@
 CSRF protection stays enabled here, exactly as in production: each POST first
 GETs a page and submits the real token from the rendered form.
 
-Users are created in short app contexts rather than with the `db` fixture,
-because a request reuses an already-pushed app context, which would let
-Flask-Login's cached user leak between requests.
+Users come from the `create_user`/`users` fixtures in conftest.py.
 """
 
-import re
 from urllib.parse import quote
 
 import pytest
+from helpers import PASSWORD, csrf_token, find_user, login
 
 from backend.controllers import is_safe_next_url
 from backend.models import User, db
-
-PASSWORD = "secret-pass"
-CSRF_RE = re.compile(r'name="csrf_token"[^>]*value="([^"]+)"')
-
-
-def csrf_token(client, path="/login"):
-    html = client.get(path).get_data(as_text=True)
-    return CSRF_RE.search(html).group(1)
 
 
 def register(client, **fields):
@@ -38,40 +28,6 @@ def register(client, **fields):
     }
     data.update(fields)
     return client.post("/register", data=data)
-
-
-def login(client, email, password=PASSWORD, next_url=None):
-    path = "/login" if next_url is None else f"/login?next={quote(next_url, safe='')}"
-    return client.post(path, data={"email": email, "password": password, "csrf_token": csrf_token(client)})
-
-
-def find_user(app, email):
-    with app.app_context():
-        return User.query.filter_by(email=email).first()
-
-
-@pytest.fixture
-def create_user(app):
-    def _create(email, role="student", **fields):
-        with app.app_context():
-            user = User(name=fields.pop("name", "Test User"), email=email, password=PASSWORD, role=role, **fields)
-            db.session.add(user)
-            db.session.commit()
-            return user.id
-
-    return _create
-
-
-@pytest.fixture
-def users(create_user):
-    create_user("admin@example.com", role="admin")
-    create_user("examiner@example.com", role="examiner", approval_status="approved")
-    create_user("student@example.com", role="student")
-    return {
-        "admin": "admin@example.com",
-        "examiner": "examiner@example.com",
-        "student": "student@example.com",
-    }
 
 
 # Registration
