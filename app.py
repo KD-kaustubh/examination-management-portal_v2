@@ -2,6 +2,7 @@ import os
 
 from flask import Flask
 from flask_login import LoginManager
+from flask_wtf import CSRFProtect
 
 from backend.controllers import main
 from backend.db_init import create_tables, init_db_command
@@ -9,6 +10,12 @@ from backend.models import User, db
 from config import Config
 
 login_manager = LoginManager()
+login_manager.login_view = "main.login"
+login_manager.login_message = "Please log in to access that page."
+login_manager.login_message_category = "warning"
+
+# Checks the CSRF token on every POST, including forms that are not FlaskForms.
+csrf = CSRFProtect()
 
 
 @login_manager.user_loader
@@ -27,6 +34,7 @@ def create_app(config_class=Config):
 
     db.init_app(app)
     login_manager.init_app(app)
+    csrf.init_app(app)
 
     app.register_blueprint(main)
     app.cli.add_command(init_db_command)

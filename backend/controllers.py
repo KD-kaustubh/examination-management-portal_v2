@@ -1,8 +1,218 @@
-from flask import Blueprint, jsonify
+from functools import wraps
+from urllib.parse import urlsplit
+
+from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, url_for
+from flask_login import current_user, login_required, login_user, logout_user
+from flask_wtf import FlaskForm
+from sqlalchemy.exc import IntegrityError
+from wtforms import PasswordField, SelectField, StringField, SubmitField
+from wtforms.validators import DataRequired, EqualTo, Length, Optional, Regexp
+
+from backend.models import ROLE_ADMIN, ROLE_EXAMINER, ROLE_STUDENT, User, db
 
 main = Blueprint("main", __name__)
+
+# Admin accounts are only ever created by `flask init-db`.
+REGISTRATION_ROLES = (ROLE_STUDENT, ROLE_EXAMINER)
+
+DASHBOARDS = {
+    ROLE_ADMIN: "main.admin_dashboard",
+    ROLE_EXAMINER: "main.examiner_dashboard",
+    ROLE_STUDENT: "main.student_dashboard",
+}
+
+EMAIL_PATTERN = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
+
+
+class RegistrationForm(FlaskForm):
+    name = StringField("Full name", validators=[DataRequired(), Length(max=120)])
+    email = StringField(
+        "Email",
+        validators=[DataRequired(), Length(max=255), Regexp(EMAIL_PATTERN, message="Enter a valid email address.")],
+    )
+    role = SelectField(
+        "Register as",
+        choices=[(ROLE_STUDENT, "Student"), (ROLE_EXAMINER, "Examiner")],
+        validators=[DataRequired()],
+    )
+    department = StringField("Department", validators=[Optional(), Length(max=120)])
+    phone = StringField(
+        "Phone",
+        validators=[
+            Optional(),
+            Regexp(r"^[0-9+()\- ]{7,20}$", message="Use 7-20 digits, spaces, +, - or brackets."),
+        ],
+    )
+    password = PasswordField("Password", validators=[DataRequired(), Length(min=8, max=128)])
+    confirm_password = PasswordField(
+        "Confirm password",
+        validators=[DataRequired(), EqualTo("password", message="Passwords must match.")],
+    )
+    submit = SubmitField("Register")
+
+
+class LoginForm(FlaskForm):
+    email = StringField("Email", validators=[DataRequired(), Length(max=255)])
+    password = PasswordField("Password", validators=[DataRequired()])
+    submit = SubmitField("Log in")
+
+
+def dashboard_url(user):
+    return url_for(DASHBOARDS[user.role])
+
+
+def login_block_reason(user):
+    """Return why this account may not log in, or None if it may."""
+    if not user.is_active:
+        return "This account has been deactivated. Contact the Admin."
+    if user.role == ROLE_EXAMINER and user.approval_status != "approved":
+        if user.approval_status == "rejected":
+            return "Your examiner registration was rejected. Contact the Admin."
+        return "Your examiner account is awaiting Admin approval."
+    return None
+
+
+def is_safe_next_url(target):
+    """Allow only same-site paths such as /student/dashboard."""
+    if not target or not target.startswith("/") or target.startswith("//"):
+        return False
+    # Browsers treat backslashes as slashes and drop control characters, so
+    # "/\evil.com" or "/\t/evil.com" could still reach another site.
+    if "\\" in target or any(ord(ch) < 32 for ch in target):
+        return False
+    parts = urlsplit(target)
+    return not parts.scheme and not parts.netloc
+
+
+def role_required(role):
+    """Allow the view only for logged-in users with the given role."""
+
+    def decorator(view):
+        @wraps(view)
+        @login_required
+        def wrapped(*args, **kwargs):
+            # Re-check on every request so a deactivated or un-approved
+            # account loses access even if it still has a session.
+            reason = login_block_reason(current_user)
+            if reason:
+                logout_user()
+                flash(reason, "danger")
+                return redirect(url_for("main.login"))
+            if current_user.role != role:
+                abort(403)
+            return view(*args, **kwargs)
+
+        return wrapped
+
+    return decorator
 
 
 @main.get("/health")
 def health():
     return jsonify(status="ok")
+
+
+@main.get("/")
+def index():
+    if current_user.is_authenticated:
+        return redirect(dashboard_url(current_user))
+    return redirect(url_for("main.login"))
+
+
+@main.route("/register", methods=["GET", "POST"])
+def register():
+    if current_user.is_authenticated:
+        flash("You are already logged in.", "info")
+        return redirect(dashboard_url(current_user))
+
+    form = RegistrationForm()
+    if form.validate_on_submit():
+        role = form.role.data
+        # The select field already limits choices; this is the explicit allowlist.
+        if role not in REGISTRATION_ROLES:
+            abort(400)
+
+        email = form.email.data.strip().lower()
+        if User.query.filter_by(email=email).first() is not None:
+            form.email.errors.append("An account with this email already exists.")
+        else:
+            try:
+                user = User(
+                    name=form.name.data.strip(),
+                    email=email,
+                    password=form.password.data,
+                    role=role,
+                    department=(form.department.data or "").strip() or None,
+                    phone=(form.phone.data or "").strip() or None,
+                )
+                db.session.add(user)
+                db.session.commit()
+            except IntegrityError:
+                db.session.rollback()
+                form.email.errors.append("An account with this email already exists.")
+            except ValueError as exc:
+                db.session.rollback()
+                flash(str(exc), "danger")
+            else:
+                if role == ROLE_EXAMINER:
+                    flash("Registration successful. You can log in once the Admin approves your account.", "success")
+                else:
+                    flash("Registration successful. Please log in.", "success")
+                return redirect(url_for("main.login"))
+
+    return render_template("register.html", form=form)
+
+
+@main.route("/login", methods=["GET", "POST"])
+def login():
+    if current_user.is_authenticated:
+        return redirect(dashboard_url(current_user))
+
+    form = LoginForm()
+    if form.validate_on_submit():
+        email = form.email.data.strip().lower()
+        user = User.query.filter_by(email=email).first()
+
+        if user is None or not user.check_password(form.password.data):
+            # Same message for both cases so the form does not reveal which emails exist.
+            flash("Invalid email or password.", "danger")
+        else:
+            reason = login_block_reason(user)
+            if reason:
+                flash(reason, "warning")
+            elif not login_user(user):
+                flash("This account cannot log in right now.", "danger")
+            else:
+                flash(f"Welcome, {user.name}.", "success")
+                next_url = request.args.get("next")
+                if is_safe_next_url(next_url):
+                    return redirect(next_url)
+                return redirect(dashboard_url(user))
+
+    return render_template("login.html", form=form)
+
+
+@main.post("/logout")
+@login_required
+def logout():
+    logout_user()
+    flash("You have been logged out.", "info")
+    return redirect(url_for("main.login"))
+
+
+@main.get("/admin/dashboard")
+@role_required(ROLE_ADMIN)
+def admin_dashboard():
+    return render_template("admin_dashboard.html")
+
+
+@main.get("/examiner/dashboard")
+@role_required(ROLE_EXAMINER)
+def examiner_dashboard():
+    return render_template("examiner_dashboard.html")
+
+
+@main.get("/student/dashboard")
+@role_required(ROLE_STUDENT)
+def student_dashboard():
+    return render_template("student_dashboard.html")

@@ -8,7 +8,31 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='styles/style.css') }}">
 </head>
 <body>
+  <nav class="navbar navbar-dark bg-dark">
+    <div class="container">
+      <a class="navbar-brand" href="{{ url_for('main.index') }}">Exam Portal</a>
+      <div class="d-flex align-items-center gap-2">
+        {% if current_user.is_authenticated %}
+          <span class="navbar-text small">{{ current_user.name }} ({{ current_user.role|capitalize }})</span>
+          <a class="btn btn-outline-light btn-sm" href="{{ url_for('main.' ~ current_user.role ~ '_dashboard') }}">Dashboard</a>
+          <form method="post" action="{{ url_for('main.logout') }}" class="m-0">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-light btn-sm">Log out</button>
+          </form>
+        {% else %}
+          <a class="btn btn-outline-light btn-sm" href="{{ url_for('main.login') }}">Log in</a>
+          <a class="btn btn-light btn-sm" href="{{ url_for('main.register') }}">Register</a>
+        {% endif %}
+      </div>
+    </div>
+  </nav>
+
   <main class="container py-4">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}
+        <div class="alert alert-{{ category if category != 'message' else 'info' }}" role="alert">{{ message }}</div>
+      {% endfor %}
+    {% endwith %}
     {% block content %}{% endblock %}
   </main>
 </body>

@@ -10,7 +10,7 @@ app.py             creates the Flask app (create_app), Flask-Login setup, entry 
 config.py          configuration classes
 backend/
   models.py        SQLAlchemy models, relationships and integrity checks
-  controllers.py   routes (currently only /health)
+  controllers.py   routes, forms and the role_required decorator
   db_init.py       table creation, initial Admin seeding, `flask init-db`
 templates/         Jinja2 templates
 static/styles/     stylesheets
@@ -29,7 +29,8 @@ copy .env.example .env
 
 On macOS/Linux use `source venv/bin/activate` and `cp .env.example .env`.
 
-Edit `.env` and set your own `SECRET_KEY`.
+Edit `.env` and set your own `SECRET_KEY`. Keep real secrets and passwords only
+in `.env` or environment variables; `.env` is ignored by Git.
 
 ## Initializing the database
 
@@ -65,10 +66,40 @@ or
 python app.py
 ```
 
-Then open http://127.0.0.1:5000/health, which should return `{"status": "ok"}`.
+Then open http://127.0.0.1:5000/ to reach the login page. `/health` returns
+`{"status": "ok"}`.
 
 The SQLite tables are created automatically at `instance/emp.sqlite3` when the
 app starts; the Admin account is only created by `init-db`.
+
+## Accounts and access
+
+| Page | Who can use it |
+|---|---|
+| `/register` | Visitors. Choose Student or Examiner; Admin is never offered or accepted. |
+| `/login` | Any registered, active user |
+| `/admin/dashboard` | Admin only |
+| `/examiner/dashboard` | Approved examiners only |
+| `/student/dashboard` | Students only |
+
+- Students can log in straight after registering.
+- Examiners start as **pending** and cannot log in until the Admin approves
+  them. Rejected or deactivated accounts cannot log in either.
+- The only Admin is the one created by `flask init-db`.
+
+**Demo:** run `flask init-db`, log in with your `ADMIN_EMAIL`, then register a
+student in a private window and log in as them. Admin approval of examiners is
+added in a later milestone.
+
+### Security in brief
+
+- Passwords are stored as salted scrypt hashes, never as plain text.
+- Every POST form (including logout) carries a Flask-WTF CSRF token; requests
+  without a valid token are rejected with HTTP 400.
+- Each dashboard is protected on the server by `role_required`, which checks
+  the login, the user's role and examiner approval on every request. Hiding
+  links is not relied on. Wrong-role access returns HTTP 403.
+- After login, a `next` URL is followed only if it is a path on this site.
 
 ## License
 
