@@ -18,5 +18,13 @@
   </div>
 </div>
 
-<p class="text-muted">Course and examination management will be added in the next milestones.</p>
+<div class="card dashboard-card mb-3">
+  <div class="card-body">
+    <h2 class="h5 card-title">Courses</h2>
+    <p class="card-text">{{ course_count }} course{{ "" if course_count == 1 else "s" }} in the portal.</p>
+    <a class="btn btn-primary btn-sm" href="{{ url_for('main.admin_courses') }}">Manage courses</a>
+  </div>
+</div>
+
+<p class="text-muted">Examination management will be added in the next milestones.</p>
 {% endblock %}

@@ -1,7 +1,7 @@
 from datetime import date, time
 
 import pytest
-from helpers import PASSWORD
+from helpers import PASSWORD, login
 
 from app import create_app
 from backend.models import Course, Examination, ExaminationSlot, User
@@ -97,3 +97,9 @@ def users(create_user):
         "examiner": "examiner@example.com",
         "student": "student@example.com",
     }
+
+
+@pytest.fixture
+def admin_client(client, users):
+    login(client, users["admin"])
+    return client

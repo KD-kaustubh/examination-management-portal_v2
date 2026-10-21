@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Courses · Examination Management Portal{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h3 mb-0">Courses ({{ courses|length }})</h1>
+  <a class="btn btn-primary btn-sm" href="{{ url_for('main.create_course') }}">Add course</a>
+</div>
+
+{% if courses %}
+  <div class="table-responsive">
+    <table class="table table-sm align-middle bg-white">
+      <thead>
+        <tr>
+          <th scope="col">Code</th>
+          <th scope="col">Name</th>
+          <th scope="col">Description</th>
+          <th scope="col">Status</th>
+          <th scope="col">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for course in courses %}
+          <tr>
+            <td><strong>{{ course.code }}</strong></td>
+            <td>{{ course.name }}</td>
+            <td class="text-muted small">{{ course.description or "—" }}</td>
+            <td>
+              <span class="badge bg-{{ 'success' if course.status == 'active' else 'secondary' }}">{{ course.status|capitalize }}</span>
+            </td>
+            <td><a class="btn btn-outline-primary btn-sm" href="{{ url_for('main.edit_course', course_id=course.id) }}">Edit</a></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% else %}
+  <p class="text-muted">No courses yet. Use <em>Add course</em> to create the first one.</p>
+{% endif %}
+
+<a href="{{ url_for('main.admin_dashboard') }}">&larr; Back to dashboard</a>
+{% endblock %}

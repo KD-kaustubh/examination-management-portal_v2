@@ -24,12 +24,6 @@ def pending_id(create_user):
     return create_user("pending@example.com", role="examiner", name="Pat Pending", department="Physics")
 
 
-@pytest.fixture
-def admin_client(client, users):
-    login(client, users["admin"])
-    return client
-
-
 def status_of(app, email):
     return find_user(app, email).approval_status
 

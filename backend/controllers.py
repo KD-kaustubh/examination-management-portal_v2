@@ -5,10 +5,10 @@ from flask import Blueprint, abort, flash, jsonify, redirect, render_template, r
 from flask_login import current_user, login_required, login_user, logout_user
 from flask_wtf import FlaskForm
 from sqlalchemy.exc import IntegrityError
-from wtforms import PasswordField, SelectField, StringField, SubmitField
+from wtforms import PasswordField, SelectField, StringField, SubmitField, TextAreaField
 from wtforms.validators import DataRequired, EqualTo, Length, Optional, Regexp
 
-from backend.models import ROLE_ADMIN, ROLE_EXAMINER, ROLE_STUDENT, User, db
+from backend.models import COURSE_STATUSES, ROLE_ADMIN, ROLE_EXAMINER, ROLE_STUDENT, Course, User, db
 
 main = Blueprint("main", __name__)
 
@@ -22,6 +22,10 @@ DASHBOARDS = {
 }
 
 EMAIL_PATTERN = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
+
+
+def strip_text(value):
+    return value.strip() if isinstance(value, str) else value
 
 
 class RegistrationForm(FlaskForm):
@@ -55,6 +59,26 @@ class LoginForm(FlaskForm):
     email = StringField("Email", validators=[DataRequired(), Length(max=255)])
     password = PasswordField("Password", validators=[DataRequired()])
     submit = SubmitField("Log in")
+
+
+class CourseForm(FlaskForm):
+    code = StringField(
+        "Course code",
+        filters=[strip_text],
+        validators=[
+            DataRequired(),
+            Length(max=20),
+            Regexp(r"^[A-Za-z0-9_-]+$", message="Use letters, digits, - or _ only."),
+        ],
+    )
+    name = StringField("Course name", filters=[strip_text], validators=[DataRequired(), Length(max=200)])
+    description = TextAreaField("Description", validators=[Optional(), Length(max=2000)])
+    status = SelectField(
+        "Status",
+        choices=[(s, s.capitalize()) for s in COURSE_STATUSES],
+        validators=[DataRequired()],
+    )
+    submit = SubmitField("Save course")
 
 
 def dashboard_url(user):
@@ -204,7 +228,8 @@ def logout():
 @role_required(ROLE_ADMIN)
 def admin_dashboard():
     pending_count = User.query.filter_by(role=ROLE_EXAMINER, approval_status="pending").count()
-    return render_template("admin_dashboard.html", pending_count=pending_count)
+    course_count = Course.query.count()
+    return render_template("admin_dashboard.html", pending_count=pending_count, course_count=course_count)
 
 
 @main.get("/admin/examiners")
@@ -252,3 +277,58 @@ def examiner_dashboard():
 @role_required(ROLE_STUDENT)
 def student_dashboard():
     return render_template("student_dashboard.html")
+
+
+@main.get("/admin/courses")
+@role_required(ROLE_ADMIN)
+def admin_courses():
+    courses = Course.query.order_by(Course.code).all()
+    return render_template("admin_courses.html", courses=courses)
+
+
+def save_course(form, course):
+    """Copy form data onto the course and commit. Returns True on success."""
+    code = form.code.data.strip().upper()
+    # Check before assigning, so autoflush cannot hit the unique constraint first.
+    duplicate = Course.query.filter(Course.code == code, Course.id != course.id).first()
+    if duplicate is not None:
+        form.code.errors.append(f"Course code {code} is already in use.")
+        return False
+
+    course.code = code
+    course.name = form.name.data.strip()
+    course.description = (form.description.data or "").strip() or None
+    course.status = form.status.data
+    try:
+        db.session.add(course)
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        form.code.errors.append(f"Course code {code} is already in use.")
+        return False
+    except ValueError as exc:
+        db.session.rollback()
+        form.code.errors.append(str(exc))
+        return False
+    return True
+
+
+@main.route("/admin/courses/new", methods=["GET", "POST"])
+@role_required(ROLE_ADMIN)
+def create_course():
+    form = CourseForm()
+    if form.validate_on_submit() and save_course(form, Course()):
+        flash(f"Course {form.code.data.strip().upper()} created.", "success")
+        return redirect(url_for("main.admin_courses"))
+    return render_template("course_form.html", form=form, course=None)
+
+
+@main.route("/admin/courses/<int:course_id>/edit", methods=["GET", "POST"])
+@role_required(ROLE_ADMIN)
+def edit_course(course_id):
+    course = db.get_or_404(Course, course_id)
+    form = CourseForm(obj=course)
+    if form.validate_on_submit() and save_course(form, course):
+        flash(f"Course {course.code} updated.", "success")
+        return redirect(url_for("main.admin_courses"))
+    return render_template("course_form.html", form=form, course=course)

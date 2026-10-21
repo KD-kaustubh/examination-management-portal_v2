@@ -4,6 +4,8 @@
     {{ field.label(class="form-label") }}
     {% if field.type == "SelectField" %}
       {{ field(class="form-select" ~ (" is-invalid" if field.errors else "")) }}
+    {% elif field.type == "TextAreaField" %}
+      {{ field(class="form-control" ~ (" is-invalid" if field.errors else ""), rows=3) }}
     {% else %}
       {{ field(class="form-control" ~ (" is-invalid" if field.errors else ""), type=type or field.widget.input_type) }}
     {% endif %}
