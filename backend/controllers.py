@@ -5,6 +5,7 @@ from urllib.parse import urlsplit
 from flask import Blueprint, abort, current_app, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required, login_user, logout_user
 from flask_wtf import FlaskForm
+from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError, OperationalError
 from wtforms import (
     DateField,
@@ -39,9 +40,11 @@ from backend.models import (
     ROLE_STUDENT,
     Booking,
     Course,
+    Evaluation,
     Examination,
     ExaminationSlot,
     ExaminerAssignment,
+    RubricCriterion,
     User,
     db,
     utcnow,
@@ -179,6 +182,22 @@ class ExaminationForm(FlaskForm):
             self.status.errors.append("Set both windows before using this status.")
             ok = False
         return ok
+
+
+class CriterionForm(FlaskForm):
+    criterion_name = StringField("Criterion", filters=[strip_text], validators=[DataRequired(), Length(max=200)])
+    maximum_marks = FloatField("Maximum marks", validators=[InputRequired()])
+    weightage = FloatField("Weightage (%)", validators=[InputRequired()])
+    description = TextAreaField("Description", validators=[Optional(), Length(max=2000)])
+    submit = SubmitField("Save criterion")
+
+    def validate_maximum_marks(self, field):
+        if field.data is not None and field.data <= 0:
+            raise ValidationError("Maximum marks must be greater than 0.")
+
+    def validate_weightage(self, field):
+        if field.data is not None and not 0 < field.data <= 100:
+            raise ValidationError("Weightage must be greater than 0 and at most 100.")
 
 
 class AssignExaminerForm(FlaskForm):
@@ -568,6 +587,7 @@ def edit_examination(exam_id):
         a.examiner_id: ExaminationSlot.query.filter_by(examination_id=exam.id, examiner_id=a.examiner_id).count()
         for a in assignments
     }
+    criteria = sorted(exam.rubric_criteria, key=lambda c: c.id)
     return render_template(
         "examination_form.html",
         form=form,
@@ -575,6 +595,10 @@ def edit_examination(exam_id):
         assign_form=assign_form,
         assignments=assignments,
         slot_counts=slot_counts,
+        criteria=criteria,
+        criterion_form=CriterionForm(formdata=None, prefix="criterion"),
+        rubric_total=total_weightage(exam),
+        rubric_locked=rubric_locked(exam),
     )
 
 
@@ -1037,3 +1061,124 @@ def cancel_booking(booking_id):
     db.session.commit()
     flash(f"Your booking for {exam_name} has been cancelled. The seat is free again.", "success")
     return redirect(url_for("main.student_bookings"))
+
+
+# Rubric criteria. Weightages are percentages of the examination total and must
+# reach exactly 100% before results can be calculated; here we only stop them
+# going over 100% so criteria can be added one at a time.
+
+RUBRIC_LOCKED_MESSAGE = "The rubric is locked because this examination already has evaluations."
+
+
+def rubric_locked(exam):
+    """True once any evaluation (even a draft) exists for the examination."""
+    return (
+        Evaluation.query.join(Booking, Evaluation.booking_id == Booking.id)
+        .filter(Booking.examination_id == exam.id)
+        .first()
+        is not None
+    )
+
+
+def total_weightage(exam, exclude_id=None):
+    query = db.session.query(func.coalesce(func.sum(RubricCriterion.weightage), 0)).filter(
+        RubricCriterion.examination_id == exam.id
+    )
+    if exclude_id is not None:
+        query = query.filter(RubricCriterion.id != exclude_id)
+    return round(query.scalar(), 2)
+
+
+def save_criterion(form, exam, criterion):
+    """Check name and weightage rules, then save. Returns True on success."""
+    name = form.criterion_name.data
+    duplicate = RubricCriterion.query.filter(
+        RubricCriterion.examination_id == exam.id,
+        func.lower(RubricCriterion.criterion_name) == name.lower(),
+        RubricCriterion.id != criterion.id,
+    ).first()
+    if duplicate is not None:
+        form.criterion_name.errors.append(f"This examination already has a criterion called {duplicate.criterion_name}.")
+        return False
+
+    # When editing, leave this criterion's old weightage out of the total.
+    others = total_weightage(exam, exclude_id=criterion.id)
+    if round(others + form.weightage.data, 2) > 100:
+        form.weightage.errors.append(
+            f"Total weightage would be {round(others + form.weightage.data, 2):g}%. "
+            f"Only {round(100 - others, 2):g}% is left for this criterion."
+        )
+        return False
+
+    criterion.examination_id = exam.id
+    criterion.criterion_name = name
+    criterion.maximum_marks = form.maximum_marks.data
+    criterion.weightage = form.weightage.data
+    criterion.description = (form.description.data or "").strip() or None
+    try:
+        db.session.add(criterion)
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        form.criterion_name.errors.append("This examination already has a criterion with that name.")
+        return False
+    except ValueError as exc:
+        db.session.rollback()
+        flash(f"Could not save the criterion: {exc}", "danger")
+        return False
+    return True
+
+
+@main.post("/admin/examinations/<int:exam_id>/criteria")
+@role_required(ROLE_ADMIN)
+def create_criterion(exam_id):
+    exam = db.get_or_404(Examination, exam_id)
+    back = redirect(url_for("main.edit_examination", exam_id=exam.id))
+    if rubric_locked(exam):
+        flash(RUBRIC_LOCKED_MESSAGE, "warning")
+        return back
+
+    # Prefixed so its field ids do not clash with the examination form on the same page.
+    form = CriterionForm(prefix="criterion")
+    if form.validate_on_submit() and save_criterion(form, exam, RubricCriterion()):
+        flash(f"Criterion {form.criterion_name.data} added.", "success")
+        return back
+    # Show the errors on a focused page rather than the long examination page.
+    return render_template("criterion_form.html", form=form, exam=exam, criterion=None,
+                           rubric_total=total_weightage(exam))
+
+
+@main.route("/admin/criteria/<int:criterion_id>/edit", methods=["GET", "POST"])
+@role_required(ROLE_ADMIN)
+def edit_criterion(criterion_id):
+    criterion = db.get_or_404(RubricCriterion, criterion_id)
+    exam = criterion.examination
+    back = redirect(url_for("main.edit_examination", exam_id=exam.id))
+    if rubric_locked(exam):
+        flash(RUBRIC_LOCKED_MESSAGE, "warning")
+        return back
+
+    form = CriterionForm(obj=criterion)
+    if form.validate_on_submit() and save_criterion(form, exam, criterion):
+        flash(f"Criterion {criterion.criterion_name} updated.", "success")
+        return back
+    return render_template("criterion_form.html", form=form, exam=exam, criterion=criterion,
+                           rubric_total=total_weightage(exam))
+
+
+@main.post("/admin/criteria/<int:criterion_id>/delete")
+@role_required(ROLE_ADMIN)
+def delete_criterion(criterion_id):
+    criterion = db.get_or_404(RubricCriterion, criterion_id)
+    exam = criterion.examination
+    back = redirect(url_for("main.edit_examination", exam_id=exam.id))
+    if rubric_locked(exam):
+        flash(RUBRIC_LOCKED_MESSAGE, "warning")
+        return back
+
+    # No evaluations exist, so no scores can point at this criterion.
+    name = criterion.criterion_name
+    db.session.delete(criterion)
+    db.session.commit()
+    flash(f"Criterion {name} deleted.", "success")
+    return back

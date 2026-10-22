@@ -38,6 +38,70 @@
 
 {% if exam %}
 <div class="form-card mt-4">
+  <div class="d-flex justify-content-between align-items-center mb-2">
+    <h2 class="h5 mb-0">Rubric ({{ criteria|length }})</h2>
+    {% if rubric_total == 100 %}
+      <span class="badge bg-success">Total weightage 100%</span>
+    {% else %}
+      <span class="badge bg-warning text-dark">Total weightage {{ "%g"|format(rubric_total) }}% ({{ "%g"|format(100 - rubric_total) }}% left)</span>
+    {% endif %}
+  </div>
+  <p class="text-muted small">Weightages must add up to exactly 100% before results can be calculated.</p>
+  {% if rubric_locked %}
+    <div class="alert alert-secondary py-2">The rubric is locked because this examination already has evaluations.</div>
+  {% endif %}
+
+  {% if criteria %}
+    <div class="table-responsive">
+      <table class="table table-sm align-middle">
+        <thead>
+          <tr>
+            <th scope="col">Criterion</th>
+            <th scope="col">Max marks</th>
+            <th scope="col">Weightage</th>
+            {% if not rubric_locked %}<th scope="col">Actions</th>{% endif %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for criterion in criteria %}
+            <tr>
+              <td>{{ criterion.criterion_name }}{% if criterion.description %}<br><span class="text-muted small">{{ criterion.description }}</span>{% endif %}</td>
+              <td>{{ "%g"|format(criterion.maximum_marks) }}</td>
+              <td>{{ "%g"|format(criterion.weightage) }}%</td>
+              {% if not rubric_locked %}
+                <td class="d-flex gap-1">
+                  <a class="btn btn-outline-primary btn-sm" href="{{ url_for('main.edit_criterion', criterion_id=criterion.id) }}">Edit</a>
+                  <form method="post" action="{{ url_for('main.delete_criterion', criterion_id=criterion.id) }}" class="m-0">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-outline-danger btn-sm">Delete</button>
+                  </form>
+                </td>
+              {% endif %}
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="text-muted">No criteria yet.</p>
+  {% endif %}
+
+  {% if not rubric_locked and rubric_total < 100 %}
+    <h3 class="h6 mt-3">Add criterion</h3>
+    <form method="post" action="{{ url_for('main.create_criterion', exam_id=exam.id) }}" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="row g-2">
+        <div class="col-sm-6">{{ render_field(criterion_form.criterion_name) }}</div>
+        <div class="col-sm-3">{{ render_field(criterion_form.maximum_marks, type="number", min=0, step="any") }}</div>
+        <div class="col-sm-3">{{ render_field(criterion_form.weightage, type="number", min=0, max=100, step="any") }}</div>
+      </div>
+      {{ render_field(criterion_form.description) }}
+      <button type="submit" class="btn btn-primary btn-sm">Add criterion</button>
+    </form>
+  {% endif %}
+</div>
+
+<div class="form-card mt-4">
   <h2 class="h5 mb-3">Assigned examiners ({{ assignments|length }})</h2>
 
   {% if assignments %}
