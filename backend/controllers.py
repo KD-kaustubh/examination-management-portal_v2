@@ -454,6 +454,7 @@ def student_dashboard():
         upcoming=upcoming,
         cancellable_ids=cancellable_booking_ids(upcoming),
         open_exam_count=len(bookable_examinations()),
+        result_count=published_results_query().count(),
     )
 
 
@@ -1501,3 +1502,36 @@ def publish_results(exam_id):
 
     flash(f"Results published for {len(bookings)} student(s).", "success")
     return back
+
+
+# Student results. A result is visible only to its own student, and only when
+# both the evaluation and its examination are published.
+
+
+def published_results_query():
+    """The current student's published evaluations; every result page starts here."""
+    return (
+        Evaluation.query.join(Booking, Evaluation.booking_id == Booking.id)
+        .join(Examination, Booking.examination_id == Examination.id)
+        .filter(
+            Booking.student_id == current_user.id,
+            Evaluation.status == "published",
+            Examination.results_published.is_(True),
+        )
+    )
+
+
+@main.get("/student/results")
+@role_required(ROLE_STUDENT)
+def student_results():
+    results = published_results_query().order_by(Evaluation.published_at.desc(), Evaluation.id.desc()).all()
+    return render_template("student_results.html", results=results)
+
+
+@main.get("/student/results/<int:evaluation_id>")
+@role_required(ROLE_STUDENT)
+def student_result_detail(evaluation_id):
+    # Someone else's, unpublished and unknown results all look the same: 404.
+    evaluation = published_results_query().filter(Evaluation.id == evaluation_id).first_or_404()
+    scores = sorted(evaluation.scores, key=lambda s: s.rubric_criterion_id)
+    return render_template("student_result_detail.html", evaluation=evaluation, scores=scores)

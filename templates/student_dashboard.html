@@ -12,6 +12,14 @@
   </div>
 </div>
 
+<div class="card dashboard-card mb-3">
+  <div class="card-body">
+    <h2 class="h5 card-title">Results</h2>
+    <p class="card-text">{{ result_count }} published result{{ "" if result_count == 1 else "s" }}.</p>
+    <a class="btn btn-primary btn-sm" href="{{ url_for('main.student_results') }}">View my results</a>
+  </div>
+</div>
+
 <h2 class="h5 mt-4">Upcoming bookings ({{ upcoming|length }})</h2>
 {% if upcoming %}
   <ul class="list-group mb-3">

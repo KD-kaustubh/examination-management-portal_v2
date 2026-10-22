@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% set slot = evaluation.booking.slot %}
+{% set exam = slot.examination %}
+{% block title %}{{ exam.name }} result · Examination Management Portal{% endblock %}
+{% block content %}
+<div class="form-card">
+  <h1 class="h3 mb-1">{{ exam.course.code }} {{ exam.name }}</h1>
+  <p class="text-muted small">
+    {{ exam.course.name }} · {{ exam.exam_type }} · {{ slot.exam_date.strftime("%d %b %Y") }}
+    {{ slot.start_time.strftime("%H:%M") }} with {{ slot.examiner.name }} ·
+    published {{ evaluation.published_at|local_dt }}
+  </p>
+
+  <p class="h4">Total: {{ "%g"|format(evaluation.total_marks) }} / {{ "%g"|format(exam.maximum_marks) }}</p>
+
+  <div class="table-responsive">
+    <table class="table table-sm align-middle">
+      <thead>
+        <tr>
+          <th scope="col">Criterion</th>
+          <th scope="col">Marks</th>
+          <th scope="col">Weightage</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for score in scores %}
+          {% set criterion = score.rubric_criterion %}
+          <tr>
+            <td>
+              {{ criterion.criterion_name }}
+              {% if criterion.description %}<br><span class="text-muted small">{{ criterion.description }}</span>{% endif %}
+            </td>
+            <td>{{ "%g"|format(score.marks_awarded) }} / {{ "%g"|format(criterion.maximum_marks) }}</td>
+            <td>{{ "%g"|format(criterion.weightage) }}%</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <h2 class="h6">Examiner remarks</h2>
+  <p>{{ evaluation.remarks if evaluation.remarks else "No remarks." }}</p>
+
+  <a href="{{ url_for('main.student_results') }}">&larr; Back to my results</a>
+</div>
+{% endblock %}

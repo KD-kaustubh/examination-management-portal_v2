@@ -15,6 +15,9 @@
         {% if current_user.is_authenticated %}
           <span class="navbar-text small">{{ current_user.name }} ({{ current_user.role|capitalize }})</span>
           <a class="btn btn-outline-light btn-sm" href="{{ url_for('main.' ~ current_user.role ~ '_dashboard') }}">Dashboard</a>
+          {% if current_user.role == "student" %}
+            <a class="btn btn-outline-light btn-sm" href="{{ url_for('main.student_results') }}">Results</a>
+          {% endif %}
           <form method="post" action="{{ url_for('main.logout') }}" class="m-0">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button type="submit" class="btn btn-light btn-sm">Log out</button>
