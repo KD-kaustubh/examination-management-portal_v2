@@ -1,14 +1,43 @@
+from datetime import timedelta
 from functools import wraps
 from urllib.parse import urlsplit
 
-from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, url_for
+from flask import Blueprint, abort, current_app, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required, login_user, logout_user
 from flask_wtf import FlaskForm
 from sqlalchemy.exc import IntegrityError
-from wtforms import PasswordField, SelectField, StringField, SubmitField, TextAreaField
-from wtforms.validators import DataRequired, EqualTo, Length, Optional, Regexp
+from wtforms import (
+    DateTimeLocalField,
+    FloatField,
+    IntegerField,
+    PasswordField,
+    SelectField,
+    StringField,
+    SubmitField,
+    TextAreaField,
+)
+from wtforms.validators import (
+    DataRequired,
+    EqualTo,
+    InputRequired,
+    Length,
+    NumberRange,
+    Optional,
+    Regexp,
+    ValidationError,
+)
 
-from backend.models import COURSE_STATUSES, ROLE_ADMIN, ROLE_EXAMINER, ROLE_STUDENT, Course, User, db
+from backend.models import (
+    COURSE_STATUSES,
+    EXAM_STATUSES,
+    ROLE_ADMIN,
+    ROLE_EXAMINER,
+    ROLE_STUDENT,
+    Course,
+    Examination,
+    User,
+    db,
+)
 
 main = Blueprint("main", __name__)
 
@@ -79,6 +108,86 @@ class CourseForm(FlaskForm):
         validators=[DataRequired()],
     )
     submit = SubmitField("Save course")
+
+
+WINDOW_FIELDS = ("slot_creation_start", "slot_creation_end", "booking_start", "booking_end")
+DATETIME_FORMAT = "%Y-%m-%dT%H:%M"
+
+
+class ExaminationForm(FlaskForm):
+    course_id = SelectField("Course", coerce=int, validators=[DataRequired()])
+    name = StringField("Examination name", filters=[strip_text], validators=[DataRequired(), Length(max=200)])
+    exam_type = StringField(
+        "Examination type", filters=[strip_text], validators=[DataRequired(), Length(max=50)]
+    )
+    # InputRequired, not DataRequired, so 0 gets a range error instead of "required".
+    duration_minutes = IntegerField("Duration (minutes)", validators=[InputRequired(), NumberRange(min=1)])
+    maximum_marks = FloatField("Maximum marks", validators=[InputRequired()])
+    slot_creation_start = DateTimeLocalField("Slot creation opens", format=DATETIME_FORMAT, validators=[Optional()])
+    slot_creation_end = DateTimeLocalField("Slot creation closes", format=DATETIME_FORMAT, validators=[Optional()])
+    booking_start = DateTimeLocalField("Booking opens", format=DATETIME_FORMAT, validators=[Optional()])
+    booking_end = DateTimeLocalField("Booking closes", format=DATETIME_FORMAT, validators=[Optional()])
+    status = SelectField(
+        "Status",
+        choices=[(s, s.replace("_", " ").capitalize()) for s in EXAM_STATUSES],
+        validators=[DataRequired()],
+    )
+    submit = SubmitField("Save examination")
+
+    def validate_maximum_marks(self, field):
+        if field.data is not None and field.data <= 0:
+            raise ValidationError("Maximum marks must be greater than 0.")
+
+    def validate(self, extra_validators=None):
+        """Field checks first, then the rules that compare several fields."""
+        if not super().validate(extra_validators):
+            return False
+        ok = True
+        windows = [
+            ("Slot creation", self.slot_creation_start, self.slot_creation_end),
+            ("Booking", self.booking_start, self.booking_end),
+        ]
+        for label, start, end in windows:
+            if bool(start.data) != bool(end.data):
+                end.errors.append(f"{label} window needs both an opening and a closing time.")
+                ok = False
+            elif start.data and end.data <= start.data:
+                end.errors.append(f"{label} must close after it opens.")
+                ok = False
+        if ok and self.booking_start.data and self.slot_creation_end.data:
+            if self.booking_start.data < self.slot_creation_end.data:
+                self.booking_start.errors.append("Booking cannot open before slot creation closes.")
+                ok = False
+
+        # A status past draft needs the windows that stage depends on.
+        has_slot_window = self.slot_creation_start.data is not None
+        has_booking_window = self.booking_start.data is not None
+        if self.status.data == "slot_creation" and not has_slot_window:
+            self.status.errors.append("Set the slot creation window before using this status.")
+            ok = False
+        elif self.status.data in ("booking_open", "closed", "completed") and not (
+            has_slot_window and has_booking_window
+        ):
+            self.status.errors.append("Set both windows before using this status.")
+            ok = False
+        return ok
+
+
+def local_to_utc(value):
+    offset = timedelta(minutes=current_app.config["TIMEZONE_OFFSET_MINUTES"])
+    return value - offset if value is not None else None
+
+
+def utc_to_local(value):
+    offset = timedelta(minutes=current_app.config["TIMEZONE_OFFSET_MINUTES"])
+    return value + offset if value is not None else None
+
+
+@main.app_template_filter("local_dt")
+def local_dt_filter(value):
+    if value is None:
+        return "—"
+    return utc_to_local(value).strftime("%d %b %Y, %H:%M")
 
 
 def dashboard_url(user):
@@ -229,7 +338,10 @@ def logout():
 def admin_dashboard():
     pending_count = User.query.filter_by(role=ROLE_EXAMINER, approval_status="pending").count()
     course_count = Course.query.count()
-    return render_template("admin_dashboard.html", pending_count=pending_count, course_count=course_count)
+    exam_count = Examination.query.count()
+    return render_template(
+        "admin_dashboard.html", pending_count=pending_count, course_count=course_count, exam_count=exam_count
+    )
 
 
 @main.get("/admin/examiners")
@@ -332,3 +444,73 @@ def edit_course(course_id):
         flash(f"Course {course.code} updated.", "success")
         return redirect(url_for("main.admin_courses"))
     return render_template("course_form.html", form=form, course=course)
+
+
+@main.get("/admin/examinations")
+@role_required(ROLE_ADMIN)
+def admin_examinations():
+    examinations = (
+        Examination.query.join(Course).order_by(Course.code, Examination.created_at, Examination.id).all()
+    )
+    return render_template("admin_examinations.html", examinations=examinations)
+
+
+def course_choices(current_course=None):
+    """Active courses, plus the examination's current course even if archived."""
+    courses = Course.query.filter_by(status="active").order_by(Course.code).all()
+    if current_course is not None and current_course not in courses:
+        courses.append(current_course)
+    return [(c.id, f"{c.code} - {c.name}" + (" (archived)" if c.status != "active" else "")) for c in courses]
+
+
+def save_examination(form, exam):
+    """Copy form data onto the examination and commit. Returns True on success."""
+    course = db.session.get(Course, form.course_id.data)
+    # New examinations may only use active courses; an existing one may keep its course.
+    if course is None or (course.status != "active" and course.id != exam.course_id):
+        form.course_id.errors.append("Choose an active course.")
+        return False
+
+    exam.course = course
+    exam.name = form.name.data
+    exam.exam_type = form.exam_type.data
+    exam.duration_minutes = form.duration_minutes.data
+    exam.maximum_marks = form.maximum_marks.data
+    for name in WINDOW_FIELDS:
+        setattr(exam, name, local_to_utc(getattr(form, name).data))
+    exam.status = form.status.data
+    try:
+        db.session.add(exam)
+        db.session.commit()
+    except (IntegrityError, ValueError) as exc:
+        db.session.rollback()
+        flash(f"Could not save the examination: {exc}", "danger")
+        return False
+    return True
+
+
+@main.route("/admin/examinations/new", methods=["GET", "POST"])
+@role_required(ROLE_ADMIN)
+def create_examination():
+    form = ExaminationForm()
+    form.course_id.choices = course_choices()
+    if form.validate_on_submit() and save_examination(form, Examination()):
+        flash(f"Examination {form.name.data} created.", "success")
+        return redirect(url_for("main.admin_examinations"))
+    return render_template("examination_form.html", form=form, exam=None)
+
+
+@main.route("/admin/examinations/<int:exam_id>/edit", methods=["GET", "POST"])
+@role_required(ROLE_ADMIN)
+def edit_examination(exam_id):
+    exam = db.get_or_404(Examination, exam_id)
+    form = ExaminationForm(obj=exam)
+    form.course_id.choices = course_choices(exam.course)
+    if request.method == "GET":
+        # The form shows local time; the database holds UTC.
+        for name in WINDOW_FIELDS:
+            getattr(form, name).data = utc_to_local(getattr(exam, name))
+    if form.validate_on_submit() and save_examination(form, exam):
+        flash(f"Examination {exam.name} updated.", "success")
+        return redirect(url_for("main.admin_examinations"))
+    return render_template("examination_form.html", form=form, exam=exam)

@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "macros.html" import render_field %}
+{% set heading = "Edit examination" if exam else "Add examination" %}
+{% block title %}{{ heading }} · Examination Management Portal{% endblock %}
+{% block content %}
+<div class="form-card">
+  <h1 class="h3 mb-3">{{ heading }}</h1>
+
+  {% if not form.course_id.choices %}
+    <div class="alert alert-warning">
+      There are no active courses. <a href="{{ url_for('main.create_course') }}">Add a course</a> first.
+    </div>
+  {% endif %}
+
+  <form method="post" novalidate>
+    {{ form.hidden_tag() }}
+    {{ render_field(form.course_id) }}
+    {{ render_field(form.name) }}
+    {{ render_field(form.exam_type, placeholder="e.g. Viva, Practical") }}
+    <div class="row">
+      <div class="col-sm-6">{{ render_field(form.duration_minutes, min=1) }}</div>
+      <div class="col-sm-6">{{ render_field(form.maximum_marks, type="number", min=0, step="any") }}</div>
+    </div>
+
+    <h2 class="h6 mt-2">Windows <span class="text-muted fw-normal">({{ config.TIMEZONE_NAME }}, optional while in draft)</span></h2>
+    <div class="row">
+      <div class="col-sm-6">{{ render_field(form.slot_creation_start) }}</div>
+      <div class="col-sm-6">{{ render_field(form.slot_creation_end) }}</div>
+      <div class="col-sm-6">{{ render_field(form.booking_start) }}</div>
+      <div class="col-sm-6">{{ render_field(form.booking_end) }}</div>
+    </div>
+
+    {{ render_field(form.status) }}
+    {{ form.submit(class="btn btn-primary") }}
+    <a class="btn btn-link" href="{{ url_for('main.admin_examinations') }}">Cancel</a>
+  </form>
+</div>
+{% endblock %}

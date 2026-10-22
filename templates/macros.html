@@ -7,7 +7,7 @@
     {% elif field.type == "TextAreaField" %}
       {{ field(class="form-control" ~ (" is-invalid" if field.errors else ""), rows=3) }}
     {% else %}
-      {{ field(class="form-control" ~ (" is-invalid" if field.errors else ""), type=type or field.widget.input_type) }}
+      {{ field(class="form-control" ~ (" is-invalid" if field.errors else ""), type=type or field.widget.input_type, **kwargs) }}
     {% endif %}
     {% for error in field.errors %}
       <div class="invalid-feedback">{{ error }}</div>

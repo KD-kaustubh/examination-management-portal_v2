@@ -46,7 +46,8 @@ initial Admin account if no Admin exists yet. It is safe to run again: existing
 data is never dropped and an existing Admin's password is never changed. Admin
 accounts cannot be created any other way.
 
-Datetimes are stored as naive UTC values.
+Datetimes are stored as naive UTC values. Exam windows are typed and shown in
+local time, set by `TIMEZONE_OFFSET_MINUTES` / `TIMEZONE_NAME` (default IST, +330).
 
 ## Running tests
 

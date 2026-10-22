@@ -26,5 +26,11 @@
   </div>
 </div>
 
-<p class="text-muted">Examination management will be added in the next milestones.</p>
+<div class="card dashboard-card mb-3">
+  <div class="card-body">
+    <h2 class="h5 card-title">Examinations</h2>
+    <p class="card-text">{{ exam_count }} examination{{ "" if exam_count == 1 else "s" }} set up.</p>
+    <a class="btn btn-primary btn-sm" href="{{ url_for('main.admin_examinations') }}">Manage examinations</a>
+  </div>
+</div>
 {% endblock %}
