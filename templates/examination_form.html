@@ -4,7 +4,19 @@
 {% block title %}{{ heading }} · Examination Management Portal{% endblock %}
 {% block content %}
 <div class="form-card">
-  <h1 class="h3 mb-3">{{ heading }}</h1>
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 mb-0">{{ heading }}</h1>
+    {% if exam %}
+      <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('main.admin_exam_results', exam_id=exam.id) }}">Progress and results</a>
+    {% endif %}
+  </div>
+  {% if exam and exam.results_published %}
+    <div class="alert alert-secondary">Results are published, so this examination can no longer be edited.</div>
+  {% elif has_evaluations %}
+    <div class="alert alert-info">
+      Evaluations have started, so the course, duration, maximum marks and booking window can no longer be changed.
+    </div>
+  {% endif %}
 
   {% if not form.course_id.choices %}
     <div class="alert alert-warning">
@@ -13,6 +25,7 @@
   {% endif %}
 
   <form method="post" novalidate>
+    <fieldset {% if exam and exam.results_published %}disabled{% endif %}>
     {{ form.hidden_tag() }}
     {{ render_field(form.course_id) }}
     {{ render_field(form.name) }}
@@ -31,8 +44,9 @@
     </div>
 
     {{ render_field(form.status) }}
-    {{ form.submit(class="btn btn-primary") }}
-    <a class="btn btn-link" href="{{ url_for('main.admin_examinations') }}">Cancel</a>
+    {% if not (exam and exam.results_published) %}{{ form.submit(class="btn btn-primary") }}{% endif %}
+    </fieldset>
+    <a class="btn btn-link" href="{{ url_for('main.admin_examinations') }}">Back</a>
   </form>
 </div>
 

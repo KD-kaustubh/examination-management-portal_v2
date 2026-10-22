@@ -529,22 +529,47 @@ def course_choices(current_course=None):
     return [(c.id, f"{c.code} - {c.name}" + (" (archived)" if c.status != "active" else "")) for c in courses]
 
 
+# Once marking has started, these fields are fixed so existing bookings and
+# evaluation totals stay valid.
+FIELDS_LOCKED_BY_EVALUATIONS = ("course_id", "duration_minutes", "maximum_marks", "booking_start", "booking_end")
+
+
+def field_changed(form, exam, name):
+    """Compare a submitted value with the stored one (windows in UTC, to the minute like the form)."""
+    new, old = getattr(form, name).data, getattr(exam, name)
+    if name in WINDOW_FIELDS:
+        new = local_to_utc(new)
+        old = old.replace(second=0, microsecond=0) if old is not None else None
+    return new != old
+
+
 def save_examination(form, exam):
     """Copy form data onto the examination and commit. Returns True on success."""
+    locked = exam.id is not None and exam_has_evaluations(exam)
+    if locked:
+        changed = [n for n in FIELDS_LOCKED_BY_EVALUATIONS if field_changed(form, exam, n)]
+        for name in changed:
+            getattr(form, name).errors.append("This cannot be changed once evaluations have started.")
+        if changed:
+            return False
+
     course = db.session.get(Course, form.course_id.data)
     # New examinations may only use active courses; an existing one may keep its course.
     if course is None or (course.status != "active" and course.id != exam.course_id):
         form.course_id.errors.append("Choose an active course.")
         return False
 
-    exam.course = course
     exam.name = form.name.data
     exam.exam_type = form.exam_type.data
-    exam.duration_minutes = form.duration_minutes.data
-    exam.maximum_marks = form.maximum_marks.data
-    for name in WINDOW_FIELDS:
-        setattr(exam, name, local_to_utc(getattr(form, name).data))
     exam.status = form.status.data
+    for name in ("slot_creation_start", "slot_creation_end"):
+        setattr(exam, name, local_to_utc(getattr(form, name).data))
+    if not locked:  # locked fields were checked above and stay exactly as stored
+        exam.course = course
+        exam.duration_minutes = form.duration_minutes.data
+        exam.maximum_marks = form.maximum_marks.data
+        exam.booking_start = local_to_utc(form.booking_start.data)
+        exam.booking_end = local_to_utc(form.booking_end.data)
     try:
         db.session.add(exam)
         db.session.commit()
@@ -570,6 +595,9 @@ def create_examination():
 @role_required(ROLE_ADMIN)
 def edit_examination(exam_id):
     exam = db.get_or_404(Examination, exam_id)
+    if request.method == "POST" and exam.results_published:
+        flash("Results are published, so this examination can no longer be edited.", "warning")
+        return redirect(url_for("main.edit_examination", exam_id=exam.id))
     form = ExaminationForm(obj=exam)
     form.course_id.choices = course_choices(exam.course)
     if request.method == "GET":
@@ -602,6 +630,7 @@ def edit_examination(exam_id):
         criterion_form=CriterionForm(formdata=None, prefix="criterion"),
         rubric_total=total_weightage(exam),
         rubric_locked=rubric_locked(exam),
+        has_evaluations=exam_has_evaluations(exam),
     )
 
 
@@ -1073,7 +1102,7 @@ def cancel_booking(booking_id):
 RUBRIC_LOCKED_MESSAGE = "The rubric is locked because this examination already has evaluations."
 
 
-def rubric_locked(exam):
+def exam_has_evaluations(exam):
     """True once any evaluation (even a draft) exists for the examination."""
     return (
         Evaluation.query.join(Booking, Evaluation.booking_id == Booking.id)
@@ -1081,6 +1110,10 @@ def rubric_locked(exam):
         .first()
         is not None
     )
+
+
+def rubric_locked(exam):
+    return exam_has_evaluations(exam)
 
 
 def total_weightage(exam, exclude_id=None):
@@ -1382,3 +1415,89 @@ def evaluate_booking(booking_id):
         "evaluation_form.html", booking=booking, exam=exam, criteria=criteria, form=form,
         evaluation=evaluation, scores=None,
     )
+
+
+# Admin progress and result publication.
+
+
+def eligible_bookings(exam):
+    """Every non-cancelled booking of the examination, each listed once."""
+    return (
+        Booking.query.join(ExaminationSlot, Booking.slot_id == ExaminationSlot.id)
+        .join(User, Booking.student_id == User.id)
+        .filter(Booking.examination_id == exam.id, Booking.status != BOOKING_CANCELLED)
+        .order_by(ExaminationSlot.exam_date, ExaminationSlot.start_time, User.name)
+        .all()
+    )
+
+
+def needs_evaluation(booking):
+    return booking.evaluation is None or booking.evaluation.status != "submitted"
+
+
+def publication_block_reason(exam, bookings):
+    """Why results cannot be published now, or None if they can."""
+    if exam.results_published:
+        return "Results for this examination are already published."
+    state = booking_window_state(exam)
+    if state == "not_set":
+        return "Results cannot be published because this examination has no booking window."
+    if state != "closed":
+        return f"Results can be published only after the booking window closes ({local_dt_filter(exam.booking_end)})."
+    if not bookings:
+        return "There are no bookings to publish results for."
+    outstanding = sum(1 for b in bookings if needs_evaluation(b))
+    if outstanding:
+        return f"{outstanding} booking(s) still need a submitted evaluation."
+    return None
+
+
+@main.get("/admin/examinations/<int:exam_id>/results")
+@role_required(ROLE_ADMIN)
+def admin_exam_results(exam_id):
+    exam = db.get_or_404(Examination, exam_id)
+    bookings = eligible_bookings(exam)
+    statuses = [b.evaluation.status if b.evaluation else "not_started" for b in bookings]
+    counts = {
+        "eligible": len(bookings),
+        "submitted": sum(1 for s in statuses if s in ("submitted", "published")),
+        "draft": statuses.count("draft"),
+        "not_started": statuses.count("not_started"),
+        "cancelled": Booking.query.filter_by(examination_id=exam.id, status=BOOKING_CANCELLED).count(),
+    }
+    counts["outstanding"] = counts["eligible"] - counts["submitted"]
+    return render_template(
+        "admin_exam_results.html",
+        exam=exam,
+        bookings=bookings,
+        counts=counts,
+        block_reason=publication_block_reason(exam, bookings),
+    )
+
+
+@main.post("/admin/examinations/<int:exam_id>/publish")
+@role_required(ROLE_ADMIN)
+def publish_results(exam_id):
+    exam = db.get_or_404(Examination, exam_id)
+    back = redirect(url_for("main.admin_exam_results", exam_id=exam.id))
+    # Recheck everything here; the button being visible proves nothing.
+    bookings = eligible_bookings(exam)
+    reason = publication_block_reason(exam, bookings)
+    if reason:
+        flash(reason, "warning")
+        return back
+
+    published_at = utcnow()
+    try:
+        for booking in bookings:
+            booking.evaluation.status = "published"
+            booking.evaluation.published_at = published_at
+        exam.results_published = True
+        db.session.commit()  # all evaluations and the flag change together, or not at all
+    except (IntegrityError, OperationalError, ValueError):
+        db.session.rollback()
+        flash("Results could not be published, so nothing was changed. Please try again.", "danger")
+        return back
+
+    flash(f"Results published for {len(bookings)} student(s).", "success")
+    return back

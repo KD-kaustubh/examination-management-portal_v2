@@ -38,7 +38,10 @@
               <span class="badge bg-info text-dark">{{ exam.status|replace("_", " ")|capitalize }}</span>
               {% if exam.results_published %}<span class="badge bg-success">Results published</span>{% endif %}
             </td>
-            <td><a class="btn btn-outline-primary btn-sm" href="{{ url_for('main.edit_examination', exam_id=exam.id) }}">Edit</a></td>
+            <td class="d-flex gap-1">
+              <a class="btn btn-outline-primary btn-sm" href="{{ url_for('main.edit_examination', exam_id=exam.id) }}">Edit</a>
+              <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('main.admin_exam_results', exam_id=exam.id) }}">Results</a>
+            </td>
           </tr>
         {% endfor %}
       </tbody>
