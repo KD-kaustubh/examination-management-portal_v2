@@ -397,6 +397,15 @@ def admin_examiners():
     return render_template("admin_examiners.html", pending=pending, reviewed=reviewed)
 
 
+def active_booking_count_for_examiner(examiner):
+    """Non-cancelled (booked or completed) bookings in this examiner's slots."""
+    return (
+        Booking.query.join(ExaminationSlot, Booking.slot_id == ExaminationSlot.id)
+        .filter(ExaminationSlot.examiner_id == examiner.id, Booking.status != BOOKING_CANCELLED)
+        .count()
+    )
+
+
 def set_examiner_status(user_id, status):
     """Approve or reject one examiner; any other account is refused."""
     user = db.session.get(User, user_id)
@@ -405,9 +414,17 @@ def set_examiner_status(user_id, status):
     elif user.approval_status == status:
         flash(f"{user.name} is already {status}.", "info")
     else:
-        user.approval_status = status
-        db.session.commit()
-        flash(f"{user.name} has been {status}.", "success")
+        # Rejecting would lock them out, leaving their booked students without an examiner.
+        blocking = active_booking_count_for_examiner(user) if status == "rejected" else 0
+        if blocking:
+            flash(
+                f"{user.name} has {blocking} active booking(s) in their slots and cannot be rejected.",
+                "warning",
+            )
+        else:
+            user.approval_status = status
+            db.session.commit()
+            flash(f"{user.name} has been {status}.", "success")
     return redirect(url_for("main.admin_examiners"))
 
 
@@ -950,7 +967,8 @@ def booking_block_reason(slot):
         return "This examination's course has been archived, so it cannot be booked."
     if booking_window_state(exam) != "open":
         return booking_window_message(exam)
-    if slot.status != "open":
+    if slot.status != "open" or login_block_reason(slot.examiner) is not None:
+        # A slot is only usable while its examiner is approved and active.
         return "This slot is no longer available."
     if slot_has_started(slot):
         return "This slot has already started and can no longer be booked."
@@ -995,7 +1013,14 @@ def student_examination(exam_id):
     if not is_bookable_examination(exam):
         abort(404)
     slots = (
-        ExaminationSlot.query.filter_by(examination_id=exam.id, status="open")
+        ExaminationSlot.query.join(User, ExaminationSlot.examiner_id == User.id)
+        .filter(
+            ExaminationSlot.examination_id == exam.id,
+            ExaminationSlot.status == "open",
+            # Hide slots of examiners who are not approved and active.
+            User.is_active.is_(True),
+            User.approval_status == "approved",
+        )
         .order_by(ExaminationSlot.exam_date, ExaminationSlot.start_time)
         .all()
     )
