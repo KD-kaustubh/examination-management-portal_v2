@@ -3,9 +3,12 @@
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-2">
   <h1 class="h3 mb-0">Slots: {{ exam.course.code }} {{ exam.name }}</h1>
-  {% if window == "open" %}
-    <a class="btn btn-primary btn-sm" href="{{ url_for('main.create_slot', exam_id=exam.id) }}">Add slot</a>
-  {% endif %}
+  <div class="d-flex gap-1">
+    <a class="btn btn-outline-primary btn-sm" href="{{ url_for('main.examiner_students', exam_id=exam.id) }}">Students</a>
+    {% if window == "open" %}
+      <a class="btn btn-primary btn-sm" href="{{ url_for('main.create_slot', exam_id=exam.id) }}">Add slot</a>
+    {% endif %}
+  </div>
 </div>
 <p class="text-muted small">
   Duration {{ exam.duration_minutes }} min. Slot dates and times are in {{ config.TIMEZONE_NAME }}.

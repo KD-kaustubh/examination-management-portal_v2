@@ -33,7 +33,10 @@
               {% endif %}
             </td>
             <td>{{ row.my_slots }}</td>
-            <td><a class="btn btn-outline-primary btn-sm" href="{{ url_for('main.examiner_slots', exam_id=exam.id) }}">Manage slots</a></td>
+            <td class="d-flex gap-1">
+              <a class="btn btn-outline-primary btn-sm" href="{{ url_for('main.examiner_slots', exam_id=exam.id) }}">Manage slots</a>
+              <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('main.examiner_students', exam_id=exam.id) }}">Students</a>
+            </td>
           </tr>
         {% endfor %}
       </tbody>

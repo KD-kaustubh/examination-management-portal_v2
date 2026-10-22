@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% from "macros.html" import render_field %}
+{% block title %}Evaluate {{ booking.student.name }} · Examination Management Portal{% endblock %}
+{% block content %}
+<div class="form-card">
+  <h1 class="h3 mb-1">Evaluate {{ booking.student.name }}</h1>
+  <p class="text-muted small">
+    {{ exam.course.code }} {{ exam.name }} · {{ booking.slot.exam_date.strftime("%d %b %Y") }}
+    {{ booking.slot.start_time.strftime("%H:%M") }} · out of {{ "%g"|format(exam.maximum_marks) }} marks
+  </p>
+
+  {% if form %}
+    <p class="small">
+      Save a draft at any time; blank boxes are left out. Submitting needs a score for every criterion and
+      cannot be undone. If the student was absent, enter 0 for every criterion and write "Absent" in remarks.
+    </p>
+    <form method="post" novalidate>
+      {{ form.hidden_tag() }}
+      {% for criterion in criteria %}
+        {% set field = form["score_" ~ criterion.id] %}
+        <p class="small text-muted mb-1">
+          Out of {{ "%g"|format(criterion.maximum_marks) }}, weightage {{ "%g"|format(criterion.weightage) }}%
+          {% if criterion.description %}· {{ criterion.description }}{% endif %}
+        </p>
+        {{ render_field(field, type="number", min=0, max=criterion.maximum_marks, step="any") }}
+      {% endfor %}
+      {{ render_field(form.remarks) }}
+      {{ form.save_draft(class="btn btn-outline-primary") }}
+      {{ form.submit_evaluation(class="btn btn-primary") }}
+      <a class="btn btn-link" href="{{ url_for('main.examiner_students', exam_id=exam.id) }}">Back</a>
+    </form>
+  {% else %}
+    <div class="alert alert-secondary">
+      This evaluation is {{ evaluation.status }}{% if evaluation.evaluated_at %} (submitted {{ evaluation.evaluated_at|local_dt }}){% endif %}
+      and can no longer be edited.
+    </div>
+    <table class="table table-sm">
+      <thead>
+        <tr><th scope="col">Criterion</th><th scope="col">Marks</th><th scope="col">Weightage</th></tr>
+      </thead>
+      <tbody>
+        {% for criterion in criteria %}
+          <tr>
+            <td>{{ criterion.criterion_name }}</td>
+            <td>{{ "%g"|format(scores.get(criterion.id, 0)) }} / {{ "%g"|format(criterion.maximum_marks) }}</td>
+            <td>{{ "%g"|format(criterion.weightage) }}%</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <p><strong>Weighted total: {{ "%g"|format(evaluation.total_marks) }} / {{ "%g"|format(exam.maximum_marks) }}</strong></p>
+    {% if evaluation.remarks %}<p>Remarks: {{ evaluation.remarks }}</p>{% endif %}
+    <a href="{{ url_for('main.examiner_students', exam_id=exam.id) }}">&larr; Back to students</a>
+  {% endif %}
+</div>
+{% endblock %}

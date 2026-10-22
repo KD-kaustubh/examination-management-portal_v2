@@ -1,3 +1,4 @@
+import math
 from datetime import datetime, timedelta
 from functools import wraps
 from urllib.parse import urlsplit
@@ -33,6 +34,7 @@ from wtforms.validators import (
 from backend.models import (
     BOOKING_BOOKED,
     BOOKING_CANCELLED,
+    BOOKING_COMPLETED,
     COURSE_STATUSES,
     EXAM_STATUSES,
     ROLE_ADMIN,
@@ -41,6 +43,7 @@ from backend.models import (
     Booking,
     Course,
     Evaluation,
+    EvaluationScore,
     Examination,
     ExaminationSlot,
     ExaminerAssignment,
@@ -1182,3 +1185,200 @@ def delete_criterion(criterion_id):
     db.session.commit()
     flash(f"Criterion {name} deleted.", "success")
     return back
+
+
+# Examiner evaluation. Drafts may be partial and have no total; submitting
+# needs every criterion, computes the weighted total on the server, marks the
+# booking completed and locks the evaluation for the examiner.
+
+LOCKED_EVALUATION_STATUSES = ("submitted", "published")
+
+
+class EvaluationForm(FlaskForm):
+    """Base form; build_evaluation_form() adds one score field per criterion."""
+
+    remarks = TextAreaField("Remarks", validators=[Optional(), Length(max=2000)])
+    save_draft = SubmitField("Save draft")
+    submit_evaluation = SubmitField("Submit evaluation")
+
+
+def finite_number(form, field):
+    # float() accepts "nan" and "inf", which would slip past a range check.
+    if field.data is not None and not math.isfinite(field.data):
+        raise ValidationError("Enter a real number.")
+
+
+def score_field_name(criterion):
+    return f"score_{criterion.id}"
+
+
+def build_evaluation_form(criteria, evaluation=None):
+    """Create a form with one optional score box for each rubric criterion."""
+
+    class Form(EvaluationForm):
+        pass
+
+    for criterion in criteria:
+        field = FloatField(
+            criterion.criterion_name,
+            validators=[
+                Optional(),
+                finite_number,
+                NumberRange(
+                    min=0,
+                    max=criterion.maximum_marks,
+                    message=f"Enter marks from 0 to {criterion.maximum_marks:g}.",
+                ),
+            ],
+        )
+        setattr(Form, score_field_name(criterion), field)
+
+    data = {}
+    if evaluation is not None:
+        data["remarks"] = evaluation.remarks
+        for score in evaluation.scores:
+            data[f"score_{score.rubric_criterion_id}"] = score.marks_awarded
+    return Form(data=data)
+
+
+def rubric_ready(exam):
+    return len(exam.rubric_criteria) > 0 and total_weightage(exam) == 100
+
+
+def weighted_total(exam, criteria, marks):
+    """sum(marks / criterion max * weightage / 100 * exam max), rounded to 2 places."""
+    total = sum(
+        marks[c.id] / c.maximum_marks * c.weightage / 100 * exam.maximum_marks for c in criteria
+    )
+    return round(total, 2)
+
+
+def own_booking_or_404(booking_id):
+    """A non-cancelled booking in one of the current examiner's slots; 404 otherwise."""
+    return (
+        Booking.query.join(ExaminationSlot, Booking.slot_id == ExaminationSlot.id)
+        .filter(
+            Booking.id == booking_id,
+            ExaminationSlot.examiner_id == current_user.id,
+            Booking.status != BOOKING_CANCELLED,
+        )
+        .first_or_404()
+    )
+
+
+def evaluation_status_label(booking):
+    if booking.evaluation is None:
+        return "Not started"
+    return booking.evaluation.status.capitalize()
+
+
+def save_evaluation(form, booking, criteria, submit):
+    """Save a draft or submit. Returns True on success."""
+    marks = {c.id: form[score_field_name(c)].data for c in criteria}
+    if submit:
+        missing = [c for c in criteria if marks[c.id] is None]
+        for c in missing:
+            form[score_field_name(c)].errors.append("A score is required to submit.")
+        if missing:
+            return False
+
+    exam = booking.slot.examination
+    evaluation = booking.evaluation or Evaluation(booking=booking)
+    existing = {score.rubric_criterion_id: score for score in evaluation.scores}
+    for criterion in criteria:
+        value, score = marks[criterion.id], existing.get(criterion.id)
+        if value is None:
+            if score is not None:
+                # The examiner cleared this box on a draft, so drop that score.
+                evaluation.scores.remove(score)
+        elif score is not None:
+            score.marks_awarded = value
+        else:
+            evaluation.scores.append(EvaluationScore(rubric_criterion=criterion, marks_awarded=value))
+
+    evaluation.remarks = (form.remarks.data or "").strip() or None
+    if submit:
+        evaluation.total_marks = weighted_total(exam, criteria, marks)
+        evaluation.status = "submitted"
+        evaluation.evaluated_at = utcnow()
+        booking.status = BOOKING_COMPLETED  # a completed booking can no longer be cancelled
+    else:
+        evaluation.total_marks = None
+        evaluation.status = "draft"
+
+    try:
+        db.session.add(evaluation)
+        db.session.commit()  # evaluation, scores and booking status are saved together
+    except IntegrityError:
+        db.session.rollback()
+        flash("This evaluation was changed by another request. Please reload and try again.", "danger")
+        return False
+    except ValueError as exc:
+        db.session.rollback()
+        flash(f"Could not save the evaluation: {exc}", "danger")
+        return False
+    return True
+
+
+@main.get("/examiner/examinations/<int:exam_id>/students")
+@role_required(ROLE_EXAMINER)
+def examiner_students(exam_id):
+    exam = assigned_examination_or_404(exam_id)
+    bookings = (
+        Booking.query.join(ExaminationSlot, Booking.slot_id == ExaminationSlot.id)
+        .join(User, Booking.student_id == User.id)
+        .filter(
+            Booking.examination_id == exam.id,
+            ExaminationSlot.examiner_id == current_user.id,
+            Booking.status != BOOKING_CANCELLED,
+        )
+        .order_by(ExaminationSlot.exam_date, ExaminationSlot.start_time, User.name)
+        .all()
+    )
+    rows = [
+        {"booking": b, "started": slot_has_started(b.slot), "status": evaluation_status_label(b)}
+        for b in bookings
+    ]
+    return render_template("examiner_students.html", exam=exam, rows=rows, rubric_ready=rubric_ready(exam))
+
+
+@main.route("/examiner/bookings/<int:booking_id>/evaluate", methods=["GET", "POST"])
+@role_required(ROLE_EXAMINER)
+def evaluate_booking(booking_id):
+    booking = own_booking_or_404(booking_id)
+    exam = booking.slot.examination
+    criteria = sorted(exam.rubric_criteria, key=lambda c: c.id)
+    evaluation = booking.evaluation
+    back = redirect(url_for("main.examiner_students", exam_id=exam.id))
+
+    if evaluation is not None and evaluation.status in LOCKED_EVALUATION_STATUSES:
+        if request.method == "POST":
+            flash("This evaluation has been submitted and can no longer be edited.", "warning")
+            return back
+        scores = {score.rubric_criterion_id: score.marks_awarded for score in evaluation.scores}
+        return render_template(
+            "evaluation_form.html", booking=booking, exam=exam, criteria=criteria, form=None,
+            evaluation=evaluation, scores=scores,
+        )
+
+    if not slot_has_started(booking.slot):
+        flash("You can evaluate this student once their slot has started.", "warning")
+        return back
+    # An evaluation locks the rubric, so it must be complete before the first draft.
+    if not rubric_ready(exam):
+        flash("The rubric must have criteria totalling exactly 100% before evaluation can start.", "warning")
+        return back
+
+    form = build_evaluation_form(criteria, evaluation)
+    if form.validate_on_submit():
+        submit = bool(form.submit_evaluation.data)
+        if save_evaluation(form, booking, criteria, submit):
+            if submit:
+                flash(f"Evaluation for {booking.student.name} submitted.", "success")
+                return back
+            flash("Draft saved.", "success")
+            return redirect(url_for("main.evaluate_booking", booking_id=booking.id))
+    return render_template(
+        "evaluation_form.html", booking=booking, exam=exam, criteria=criteria, form=form,
+        evaluation=evaluation, scores=None,
+    )
