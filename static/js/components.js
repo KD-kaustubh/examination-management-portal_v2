@@ -1,0 +1,267 @@
+// Small reusable components, registered globally in app.js.
+import { api } from "./api.js";
+import { auth, dismiss, homeFor, notify, toasts } from "./store.js";
+
+const NAV_LINKS = {
+  admin: [
+    { to: "/admin", label: "Dashboard", exact: true },
+    { to: "/admin/courses", label: "Courses" },
+    { to: "/admin/examinations", label: "Examinations" },
+    { to: "/admin/examiners", label: "Examiners" },
+    { to: "/admin/students", label: "Students" },
+    { to: "/admin/slots", label: "Slots" },
+    { to: "/admin/bookings", label: "Bookings" },
+  ],
+  examiner: [
+    { to: "/examiner", label: "Dashboard", exact: true },
+    { to: "/examiner/examinations", label: "My Examinations" },
+    { to: "/examiner/students", label: "Booked Students" },
+  ],
+  student: [
+    { to: "/student", label: "Dashboard", exact: true },
+    { to: "/student/examinations", label: "Examinations" },
+    { to: "/student/bookings", label: "My Bookings" },
+    { to: "/student/results", label: "Results" },
+  ],
+};
+
+export const AppNavbar = {
+  data: () => ({ auth, search: "" }),
+  computed: {
+    links() {
+      return NAV_LINKS[auth.user?.role] || [];
+    },
+    home() {
+      return homeFor(auth.user?.role);
+    },
+  },
+  methods: {
+    isActive(link) {
+      const path = this.$route.path;
+      return link.exact ? path === link.to : path === link.to || path.startsWith(`${link.to}/`);
+    },
+    async logout() {
+      try {
+        await api.post("/auth/logout");
+      } catch {
+        // The token may already be invalid; logging out locally is enough.
+      }
+      auth.clear();
+      notify("You have been logged out.", "info");
+      this.$router.push("/login");
+    },
+    runSearch() {
+      if (this.search.trim().length >= 2) {
+        this.$router.push({ path: "/admin/search", query: { q: this.search.trim() } });
+      }
+    },
+  },
+  template: `
+  <nav class="navbar navbar-expand-lg navbar-dark bg-primary-emp sticky-top shadow-sm">
+    <div class="container-fluid px-3 px-lg-4">
+      <router-link class="navbar-brand fw-semibold" :to="home">EMP</router-link>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav"
+              aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <div class="collapse navbar-collapse" id="mainNav">
+        <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+          <li class="nav-item" v-for="link in links" :key="link.to">
+            <router-link class="nav-link" :class="{ active: isActive(link) }" :to="link.to">{{ link.label }}</router-link>
+          </li>
+        </ul>
+        <form v-if="auth.user?.role === 'admin'" class="d-flex me-lg-3 mb-2 mb-lg-0" role="search" @submit.prevent="runSearch">
+          <input v-model="search" class="form-control form-control-sm" type="search" minlength="2"
+                 placeholder="Search students, exams, bookings…" aria-label="Search">
+        </form>
+        <div class="dropdown">
+          <button class="btn btn-sm btn-outline-light dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+            {{ auth.user?.name }} <span class="badge text-bg-light ms-1 text-capitalize">{{ auth.user?.role }}</span>
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end">
+            <li><router-link class="dropdown-item" to="/profile">My profile</router-link></li>
+            <li><hr class="dropdown-divider"></li>
+            <li><button class="dropdown-item text-danger" @click="logout">Log out</button></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </nav>`,
+};
+
+export const ToastHost = {
+  data: () => ({ toasts }),
+  methods: { dismiss },
+  template: `
+  <div class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index: 1100">
+    <div v-for="t in toasts.items" :key="t.id" class="toast show align-items-center border-0"
+         :class="'text-bg-' + (t.type === 'error' ? 'danger' : t.type)" role="status" aria-live="polite">
+      <div class="d-flex">
+        <div class="toast-body">{{ t.message }}</div>
+        <button type="button" class="btn-close btn-close-white me-2 m-auto" aria-label="Close" @click="dismiss(t.id)"></button>
+      </div>
+    </div>
+  </div>`,
+};
+
+export const StatCard = {
+  props: { label: String, value: [Number, String], hint: String, tone: { type: String, default: "primary" }, to: [String, Object] },
+  template: `
+  <component :is="to ? 'router-link' : 'div'" :to="to" class="card stat-card h-100 text-decoration-none"
+             :style="{ borderLeft: '4px solid var(--bs-' + tone + ')' }">
+    <div class="card-body py-3">
+      <div class="small text-secondary text-uppercase fw-semibold">{{ label }}</div>
+      <div class="fs-3 fw-bold" :class="'text-' + tone">{{ value ?? '—' }}</div>
+      <div v-if="hint" class="small text-secondary">{{ hint }}</div>
+    </div>
+  </component>`,
+};
+
+export const StatusBadge = {
+  props: { status: String, label: String },
+  template: `<span class="badge" :class="$f.badgeClass(status)">{{ label || $f.titleCase(status) }}</span>`,
+};
+
+export const LoadingBlock = {
+  props: { text: { type: String, default: "Loading…" } },
+  template: `
+  <div class="d-flex align-items-center gap-2 text-secondary py-4">
+    <div class="spinner-border spinner-border-sm" role="status"></div><span>{{ text }}</span>
+  </div>`,
+};
+
+export const EmptyState = {
+  props: { text: String },
+  template: `<div class="text-center text-secondary py-4 border rounded bg-white"><slot>{{ text }}</slot></div>`,
+};
+
+export const ErrorAlert = {
+  props: { error: [String, Object] },
+  computed: {
+    message() {
+      return typeof this.error === "string" ? this.error : this.error?.message;
+    },
+  },
+  template: `<div v-if="message" class="alert alert-danger" role="alert">{{ message }}</div>`,
+};
+
+export const PageHeader = {
+  props: { title: String, subtitle: String, back: [String, Object] },
+  template: `
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+    <div>
+      <router-link v-if="back" :to="back" class="small text-decoration-none">&larr; Back</router-link>
+      <h1 class="h3 mb-0">{{ title }}</h1>
+      <div v-if="subtitle" class="text-secondary">{{ subtitle }}</div>
+    </div>
+    <div class="d-flex flex-wrap gap-2"><slot></slot></div>
+  </div>`,
+};
+
+// A Vue-controlled Bootstrap modal (no Bootstrap JS needed).
+export const ModalDialog = {
+  props: { show: Boolean, title: String, size: { type: String, default: "" } },
+  emits: ["close"],
+  template: `
+  <teleport to="body">
+    <div v-if="show">
+      <div class="modal d-block" tabindex="-1" role="dialog" aria-modal="true" @click.self="$emit('close')">
+        <div class="modal-dialog modal-dialog-scrollable modal-fullscreen-sm-down" :class="size ? 'modal-' + size : ''">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h2 class="modal-title fs-5">{{ title }}</h2>
+              <button type="button" class="btn-close" aria-label="Close" @click="$emit('close')"></button>
+            </div>
+            <div class="modal-body"><slot></slot></div>
+            <div class="modal-footer" v-if="$slots.footer"><slot name="footer"></slot></div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-backdrop show"></div>
+    </div>
+  </teleport>`,
+};
+
+// Text/number/select/textarea input with Bootstrap validation feedback.
+export const FormField = {
+  props: {
+    modelValue: [String, Number, null],
+    label: String,
+    name: String,
+    type: { type: String, default: "text" },
+    errors: { type: Object, default: () => ({}) },
+    options: Array, // [{value, label}] for selects
+    help: String,
+    required: Boolean,
+    placeholder: String,
+    rows: { type: Number, default: 3 },
+    attrs: { type: Object, default: () => ({}) },
+  },
+  emits: ["update:modelValue"],
+  computed: {
+    id() {
+      return `f-${this.name}`;
+    },
+    error() {
+      return this.errors?.[this.name];
+    },
+  },
+  methods: {
+    update(event) {
+      const value = event.target.value;
+      this.$emit("update:modelValue", this.type === "number" && value !== "" ? Number(value) : value);
+    },
+  },
+  template: `
+  <div class="mb-3">
+    <label :for="id" class="form-label">{{ label }} <span v-if="required" class="text-danger">*</span></label>
+    <select v-if="type === 'select'" :id="id" class="form-select" :class="{ 'is-invalid': error }" :value="modelValue ?? ''"
+            :required="required" v-bind="attrs" @change="update">
+      <option value="" disabled v-if="placeholder" :selected="modelValue === '' || modelValue === null">{{ placeholder }}</option>
+      <!-- :selected keeps the choice when options arrive after the value -->
+      <option v-for="o in options" :key="o.value" :value="o.value" :selected="String(o.value) === String(modelValue)">{{ o.label }}</option>
+    </select>
+    <textarea v-else-if="type === 'textarea'" :id="id" class="form-control" :class="{ 'is-invalid': error }" :rows="rows"
+              :value="modelValue ?? ''" :required="required" :placeholder="placeholder" v-bind="attrs" @input="update"></textarea>
+    <input v-else :id="id" :type="type" class="form-control" :class="{ 'is-invalid': error }" :value="modelValue ?? ''"
+           :required="required" :placeholder="placeholder" v-bind="attrs" @input="update">
+    <div v-if="error" class="invalid-feedback d-block">{{ error }}</div>
+    <div v-else-if="help" class="form-text">{{ help }}</div>
+  </div>`,
+};
+
+// Chart.js wrapper: re-renders when `config` changes.
+export const ChartCard = {
+  props: { title: String, config: Object, height: { type: Number, default: 260 } },
+  mounted() {
+    this.render();
+  },
+  beforeUnmount() {
+    this.chart?.destroy();
+  },
+  watch: {
+    config: { deep: true, handler() { this.render(); } },
+  },
+  methods: {
+    render() {
+      if (!this.config || !window.Chart) return;
+      this.chart?.destroy();
+      this.chart = new window.Chart(this.$refs.canvas, {
+        ...this.config,
+        options: { responsive: true, maintainAspectRatio: false, ...(this.config.options || {}) },
+      });
+    },
+  },
+  template: `
+  <div class="card h-100">
+    <div class="card-header bg-white fw-semibold">{{ title }}</div>
+    <div class="card-body"><div :style="{ height: height + 'px' }"><canvas ref="canvas"></canvas></div></div>
+  </div>`,
+};
+
+export function registerComponents(app) {
+  Object.entries({
+    AppNavbar, ToastHost, StatCard, StatusBadge, LoadingBlock, EmptyState, ErrorAlert, PageHeader,
+    ModalDialog, FormField, ChartCard,
+  }).forEach(([name, component]) => app.component(name, component));
+}

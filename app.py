@@ -1,6 +1,6 @@
 import os
 
-from flask import Flask, jsonify, render_template
+from flask import Flask, jsonify, render_template, send_from_directory
 
 from backend.api import register_api
 from backend.auth import jwt
@@ -34,6 +34,13 @@ def create_app(config_class=Config):
     @app.get("/")
     def index():
         return render_template("index.html", timezone=app.config["TIMEZONE_NAME"])
+
+    # Served from the root so the service worker may control the whole site.
+    @app.get("/sw.js")
+    def service_worker():
+        response = send_from_directory(app.static_folder, "sw.js", mimetype="application/javascript")
+        response.headers["Cache-Control"] = "no-cache"
+        return response
 
     for command in (init_db_command, seed_demo_command, run_job_command):
         app.cli.add_command(command)

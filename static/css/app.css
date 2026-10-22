@@ -1,0 +1,117 @@
+/* Small additions on top of Bootstrap 5. */
+
+.bg-primary-emp {
+  background-color: #1e3a8a;
+}
+
+.brand-mark {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  background: #1e3a8a;
+  color: #fff;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  letter-spacing: 0.5px;
+}
+
+.stat-card {
+  color: inherit;
+  transition: box-shadow 0.15s ease;
+}
+
+a.stat-card:hover {
+  box-shadow: 0 0.25rem 0.75rem rgba(0, 0, 0, 0.08);
+}
+
+.cursor-pointer {
+  cursor: pointer;
+}
+
+.pre-line {
+  white-space: pre-line;
+}
+
+.table > :not(caption) > * > * {
+  padding-top: 0.6rem;
+  padding-bottom: 0.6rem;
+}
+
+/* Examination timeline stepper. */
+.stage-track {
+  display: flex;
+  gap: 0.25rem;
+  overflow-x: auto;
+}
+
+.stage {
+  flex: 1 1 0;
+  min-width: 90px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  color: var(--bs-secondary-color);
+  position: relative;
+  font-size: 0.85rem;
+}
+
+.stage::before {
+  content: "";
+  position: absolute;
+  top: 15px;
+  left: -50%;
+  width: 100%;
+  height: 2px;
+  background: var(--bs-border-color);
+  z-index: 0;
+}
+
+.stage:first-child::before {
+  display: none;
+}
+
+.stage-dot {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 2px solid var(--bs-border-color);
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+  position: relative;
+  z-index: 1;
+  margin-bottom: 0.25rem;
+}
+
+.stage.done .stage-dot {
+  background: #1e3a8a;
+  border-color: #1e3a8a;
+  color: #fff;
+}
+
+.stage.done::before,
+.stage.current::before {
+  background: #1e3a8a;
+}
+
+.stage.current .stage-dot {
+  border-color: #1e3a8a;
+  color: #1e3a8a;
+  box-shadow: 0 0 0 4px rgba(30, 58, 138, 0.15);
+}
+
+.stage.current {
+  color: var(--bs-body-color);
+  font-weight: 600;
+}
+
+@media (max-width: 575.98px) {
+  h1.h3 {
+    font-size: 1.35rem;
+  }
+}
