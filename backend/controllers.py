@@ -7,6 +7,7 @@ from flask_login import current_user, login_required, login_user, logout_user
 from flask_wtf import FlaskForm
 from sqlalchemy.exc import IntegrityError
 from wtforms import (
+    DateField,
     DateTimeLocalField,
     FloatField,
     IntegerField,
@@ -15,6 +16,7 @@ from wtforms import (
     StringField,
     SubmitField,
     TextAreaField,
+    TimeField,
 )
 from wtforms.validators import (
     DataRequired,
@@ -35,8 +37,11 @@ from backend.models import (
     ROLE_STUDENT,
     Course,
     Examination,
+    ExaminationSlot,
+    ExaminerAssignment,
     User,
     db,
+    utcnow,
 )
 
 main = Blueprint("main", __name__)
@@ -171,6 +176,20 @@ class ExaminationForm(FlaskForm):
             self.status.errors.append("Set both windows before using this status.")
             ok = False
         return ok
+
+
+class AssignExaminerForm(FlaskForm):
+    examiner_id = SelectField("Examiner", coerce=int, validators=[DataRequired()])
+    submit = SubmitField("Assign")
+
+
+class SlotForm(FlaskForm):
+    # Slot date and times are local wall-clock values (IST by default), not UTC.
+    exam_date = DateField("Date", validators=[InputRequired()])
+    start_time = TimeField("Start time", validators=[InputRequired()])
+    end_time = TimeField("End time", validators=[InputRequired()])
+    capacity = IntegerField("Capacity (students)", validators=[InputRequired(), NumberRange(min=1)])
+    submit = SubmitField("Save slot")
 
 
 def local_to_utc(value):
@@ -382,7 +401,23 @@ def reject_examiner(user_id):
 @main.get("/examiner/dashboard")
 @role_required(ROLE_EXAMINER)
 def examiner_dashboard():
-    return render_template("examiner_dashboard.html")
+    assignments = (
+        ExaminerAssignment.query.filter_by(examiner_id=current_user.id)
+        .join(Examination)
+        .join(Course)
+        .order_by(Course.code, Examination.name)
+        .all()
+    )
+    rows = []
+    for assignment in assignments:
+        exam = assignment.examination
+        my_slots = (
+            ExaminationSlot.query.filter_by(examination_id=exam.id, examiner_id=current_user.id)
+            .filter(ExaminationSlot.status != "cancelled")
+            .count()
+        )
+        rows.append({"exam": exam, "window": slot_window_state(exam), "my_slots": my_slots})
+    return render_template("examiner_dashboard.html", rows=rows)
 
 
 @main.get("/student/dashboard")
@@ -513,4 +548,270 @@ def edit_examination(exam_id):
     if form.validate_on_submit() and save_examination(form, exam):
         flash(f"Examination {exam.name} updated.", "success")
         return redirect(url_for("main.admin_examinations"))
-    return render_template("examination_form.html", form=form, exam=exam)
+
+    assigned_ids = {a.examiner_id for a in exam.examiner_assignments}
+    assign_form = AssignExaminerForm(formdata=None)
+    assign_form.examiner_id.choices = [
+        (e.id, f"{e.name} ({e.email})") for e in eligible_examiners() if e.id not in assigned_ids
+    ]
+    assignments = sorted(exam.examiner_assignments, key=lambda a: a.examiner.name.lower())
+    slot_counts = {
+        a.examiner_id: ExaminationSlot.query.filter_by(examination_id=exam.id, examiner_id=a.examiner_id).count()
+        for a in assignments
+    }
+    return render_template(
+        "examination_form.html",
+        form=form,
+        exam=exam,
+        assign_form=assign_form,
+        assignments=assignments,
+        slot_counts=slot_counts,
+    )
+
+
+def eligible_examiners():
+    """Examiners who may be assigned: approved and active."""
+    return (
+        User.query.filter_by(role=ROLE_EXAMINER, approval_status="approved", is_active=True)
+        .order_by(User.name)
+        .all()
+    )
+
+
+@main.post("/admin/examinations/<int:exam_id>/examiners")
+@role_required(ROLE_ADMIN)
+def assign_examiner(exam_id):
+    exam = db.get_or_404(Examination, exam_id)
+    back = redirect(url_for("main.edit_examination", exam_id=exam.id))
+
+    form = AssignExaminerForm()
+    form.examiner_id.choices = [(e.id, e.name) for e in eligible_examiners()]
+    if not form.validate_on_submit():
+        flash("Choose an approved, active examiner.", "danger")
+        return back
+
+    examiner = db.session.get(User, form.examiner_id.data)
+    if ExaminerAssignment.query.filter_by(examination_id=exam.id, examiner_id=examiner.id).first():
+        flash(f"{examiner.name} is already assigned to this examination.", "info")
+        return back
+
+    try:
+        db.session.add(ExaminerAssignment(examination=exam, examiner=examiner))
+        db.session.commit()
+    except IntegrityError:
+        # Another request assigned them at the same moment.
+        db.session.rollback()
+        flash(f"{examiner.name} is already assigned to this examination.", "info")
+        return back
+    except ValueError as exc:
+        db.session.rollback()
+        flash(str(exc), "danger")
+        return back
+    flash(f"{examiner.name} assigned to {exam.name}.", "success")
+    return back
+
+
+@main.post("/admin/examinations/<int:exam_id>/examiners/<int:user_id>/remove")
+@role_required(ROLE_ADMIN)
+def unassign_examiner(exam_id, user_id):
+    exam = db.get_or_404(Examination, exam_id)
+    back = redirect(url_for("main.edit_examination", exam_id=exam.id))
+
+    assignment = ExaminerAssignment.query.filter_by(examination_id=exam.id, examiner_id=user_id).first()
+    if assignment is None:
+        flash("That examiner is not assigned to this examination.", "info")
+        return back
+
+    # Slots (even cancelled ones) are history, so they keep the assignment in place.
+    slot_count = ExaminationSlot.query.filter_by(examination_id=exam.id, examiner_id=user_id).count()
+    if slot_count:
+        flash(
+            f"{assignment.examiner.name} has {slot_count} slot(s) for this examination and cannot be unassigned.",
+            "warning",
+        )
+        return back
+
+    name = assignment.examiner.name
+    db.session.delete(assignment)
+    db.session.commit()
+    flash(f"{name} unassigned from {exam.name}.", "success")
+    return back
+
+
+def slot_window_state(exam):
+    """Where "now" sits relative to the exam's slot-creation window (stored in UTC)."""
+    start, end = exam.slot_creation_start, exam.slot_creation_end
+    if start is None or end is None:
+        return "not_set"
+    now = utcnow()
+    if now < start:
+        return "upcoming"
+    if now > end:
+        return "closed"
+    return "open"
+
+
+def slot_window_message(exam):
+    state = slot_window_state(exam)
+    if state == "not_set":
+        return "Slot creation is not available: the Admin has not set a slot-creation window."
+    if state == "upcoming":
+        return f"Slot creation opens on {local_dt_filter(exam.slot_creation_start)}."
+    return f"Slot creation closed on {local_dt_filter(exam.slot_creation_end)}."
+
+
+def assigned_examination_or_404(exam_id):
+    """The examination if the current examiner is assigned to it; 404 otherwise."""
+    assignment = ExaminerAssignment.query.filter_by(
+        examination_id=exam_id, examiner_id=current_user.id
+    ).first_or_404()
+    return assignment.examination
+
+
+def own_slot_or_404(slot_id):
+    return ExaminationSlot.query.filter_by(id=slot_id, examiner_id=current_user.id).first_or_404()
+
+
+def minutes_between(start, end):
+    return (end.hour * 60 + end.minute) - (start.hour * 60 + start.minute)
+
+
+def save_slot(form, exam, slot):
+    """Check the slot rules, then save. Returns True on success."""
+    exam_date, start, end = form.exam_date.data, form.start_time.data, form.end_time.data
+    local_now = utc_to_local(utcnow())
+    ok = True
+    if exam_date < local_now.date():
+        form.exam_date.errors.append("Choose today or a future date.")
+        ok = False
+    elif exam_date == local_now.date() and start < local_now.time().replace(second=0, microsecond=0):
+        form.start_time.errors.append("For today, choose a start time that has not passed yet.")
+        ok = False
+    if end <= start:
+        form.end_time.errors.append("End time must be after the start time.")
+        ok = False
+    elif minutes_between(start, end) < exam.duration_minutes:
+        form.end_time.errors.append(
+            f"The slot must be at least {exam.duration_minutes} minutes long (the examination duration)."
+        )
+        ok = False
+    if slot.id is not None:
+        booked = slot.active_booking_count()
+        if form.capacity.data < booked:
+            form.capacity.errors.append(f"{booked} student(s) already booked; capacity cannot be lower than that.")
+            ok = False
+        # Booked students chose this date and time, so it must not move under them.
+        moved = (exam_date, start, end) != (slot.exam_date, slot.start_time, slot.end_time)
+        if booked and moved:
+            form.exam_date.errors.append(
+                f"{booked} student(s) already booked; the date and times cannot be changed. "
+                "Only capacity can be edited."
+            )
+            ok = False
+    if not ok:
+        return False
+
+    # Two time ranges overlap when each starts before the other ends.
+    overlap = ExaminationSlot.query.filter(
+        ExaminationSlot.examiner_id == current_user.id,
+        ExaminationSlot.exam_date == exam_date,
+        ExaminationSlot.status != "cancelled",
+        ExaminationSlot.id != slot.id,
+        ExaminationSlot.start_time < end,
+        ExaminationSlot.end_time > start,
+    ).first()
+    if overlap is not None:
+        form.start_time.errors.append(
+            f"Overlaps your {overlap.start_time:%H:%M}-{overlap.end_time:%H:%M} slot "
+            f"for {overlap.examination.name} on this date."
+        )
+        return False
+
+    slot.examination_id = exam.id
+    slot.examiner_id = current_user.id
+    slot.exam_date = exam_date
+    slot.start_time = start
+    slot.end_time = end
+    slot.capacity = form.capacity.data
+    try:
+        db.session.add(slot)
+        db.session.commit()
+    except (IntegrityError, ValueError) as exc:
+        db.session.rollback()
+        flash(f"Could not save the slot: {exc}", "danger")
+        return False
+    return True
+
+
+@main.get("/examiner/examinations/<int:exam_id>/slots")
+@role_required(ROLE_EXAMINER)
+def examiner_slots(exam_id):
+    exam = assigned_examination_or_404(exam_id)
+    slots = (
+        ExaminationSlot.query.filter_by(examination_id=exam.id, examiner_id=current_user.id)
+        .order_by(ExaminationSlot.exam_date, ExaminationSlot.start_time)
+        .all()
+    )
+    window = slot_window_state(exam)
+    message = None if window == "open" else slot_window_message(exam)
+    return render_template("examiner_slots.html", exam=exam, slots=slots, window=window, window_message=message)
+
+
+@main.route("/examiner/examinations/<int:exam_id>/slots/new", methods=["GET", "POST"])
+@role_required(ROLE_EXAMINER)
+def create_slot(exam_id):
+    exam = assigned_examination_or_404(exam_id)
+    if slot_window_state(exam) != "open":
+        flash(slot_window_message(exam), "warning")
+        return redirect(url_for("main.examiner_slots", exam_id=exam.id))
+
+    form = SlotForm()
+    if form.validate_on_submit() and save_slot(form, exam, ExaminationSlot()):
+        flash("Slot created.", "success")
+        return redirect(url_for("main.examiner_slots", exam_id=exam.id))
+    return render_template("slot_form.html", form=form, exam=exam, slot=None)
+
+
+@main.route("/examiner/slots/<int:slot_id>/edit", methods=["GET", "POST"])
+@role_required(ROLE_EXAMINER)
+def edit_slot(slot_id):
+    slot = own_slot_or_404(slot_id)
+    exam = slot.examination
+    back = redirect(url_for("main.examiner_slots", exam_id=exam.id))
+    if slot.status == "cancelled":
+        flash("Cancelled slots cannot be edited.", "info")
+        return back
+    if slot_window_state(exam) != "open":
+        flash(slot_window_message(exam), "warning")
+        return back
+
+    form = SlotForm(obj=slot)
+    if form.validate_on_submit() and save_slot(form, exam, slot):
+        flash("Slot updated.", "success")
+        return back
+    return render_template("slot_form.html", form=form, exam=exam, slot=slot)
+
+
+@main.post("/examiner/slots/<int:slot_id>/cancel")
+@role_required(ROLE_EXAMINER)
+def cancel_slot(slot_id):
+    slot = own_slot_or_404(slot_id)
+    back = redirect(url_for("main.examiner_slots", exam_id=slot.examination_id))
+    if slot.status == "cancelled":
+        flash("This slot is already cancelled.", "info")
+        return back
+
+    # Never strand booked students: a slot with active bookings stays as it is.
+    booked = slot.active_booking_count()
+    if booked:
+        flash(
+            f"This slot has {booked} active booking(s), so it cannot be cancelled. "
+            "Those bookings must be cancelled first.",
+            "warning",
+        )
+        return back
+
+    slot.status = "cancelled"
+    db.session.commit()
+    flash("Slot cancelled.", "success")
+    return back

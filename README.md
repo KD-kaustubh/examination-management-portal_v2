@@ -48,6 +48,8 @@ accounts cannot be created any other way.
 
 Datetimes are stored as naive UTC values. Exam windows are typed and shown in
 local time, set by `TIMEZONE_OFFSET_MINUTES` / `TIMEZONE_NAME` (default IST, +330).
+Examiner slot dates and times are stored as local (IST) wall-clock values and
+are not converted to UTC.
 
 ## Running tests
 
@@ -82,6 +84,7 @@ app starts; the Admin account is only created by `init-db`.
 | `/admin/dashboard` | Admin only |
 | `/examiner/dashboard` | Approved examiners only |
 | `/student/dashboard` | Students only |
+| `/examiner/examinations/<id>/slots` | Approved examiners assigned to that examination |
 
 - Students can log in straight after registering.
 - Examiners start as **pending** and cannot log in until the Admin approves

@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Slots for {{ exam.name }} · Examination Management Portal{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-2">
+  <h1 class="h3 mb-0">Slots: {{ exam.course.code }} {{ exam.name }}</h1>
+  {% if window == "open" %}
+    <a class="btn btn-primary btn-sm" href="{{ url_for('main.create_slot', exam_id=exam.id) }}">Add slot</a>
+  {% endif %}
+</div>
+<p class="text-muted small">
+  Duration {{ exam.duration_minutes }} min. Slot dates and times are in {{ config.TIMEZONE_NAME }}.
+</p>
+{% if window_message %}
+  <div class="alert alert-secondary">{{ window_message }}</div>
+{% endif %}
+
+{% if slots %}
+  <div class="table-responsive">
+    <table class="table table-sm align-middle bg-white">
+      <thead>
+        <tr>
+          <th scope="col">Date</th>
+          <th scope="col">Time</th>
+          <th scope="col">Capacity</th>
+          <th scope="col">Booked</th>
+          <th scope="col">Status</th>
+          <th scope="col">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for slot in slots %}
+          {% set booked = slot.active_booking_count() %}
+          <tr>
+            <td>{{ slot.exam_date.strftime("%d %b %Y") }}</td>
+            <td>{{ slot.start_time.strftime("%H:%M") }}–{{ slot.end_time.strftime("%H:%M") }}</td>
+            <td>{{ slot.capacity }}</td>
+            <td>{{ booked }}</td>
+            <td>
+              <span class="badge bg-{{ {'open': 'success', 'closed': 'secondary', 'cancelled': 'danger'}[slot.status] }}">{{ slot.status|capitalize }}</span>
+            </td>
+            <td class="d-flex gap-1">
+              {% if slot.status != "cancelled" %}
+                {% if window == "open" %}
+                  <a class="btn btn-outline-primary btn-sm" href="{{ url_for('main.edit_slot', slot_id=slot.id) }}">Edit</a>
+                {% endif %}
+                {% if booked == 0 %}
+                  <form method="post" action="{{ url_for('main.cancel_slot', slot_id=slot.id) }}" class="m-0">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-outline-danger btn-sm">Cancel slot</button>
+                  </form>
+                {% else %}
+                  <span class="text-muted small">Has bookings</span>
+                {% endif %}
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% else %}
+  <p class="text-muted">You have no slots for this examination yet.</p>
+{% endif %}
+
+<a href="{{ url_for('main.examiner_dashboard') }}">&larr; Back to dashboard</a>
+{% endblock %}

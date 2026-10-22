@@ -3,5 +3,43 @@
 {% block content %}
 <h1 class="h3">Examiner dashboard</h1>
 <p>Welcome, {{ current_user.name }}. You are logged in as <strong>{{ current_user.role }}</strong>.</p>
-<p class="text-muted">Examiner features will be added in the next milestones.</p>
+
+<h2 class="h5 mt-4">Your examinations ({{ rows|length }})</h2>
+{% if rows %}
+  <div class="table-responsive">
+    <table class="table table-sm align-middle bg-white">
+      <thead>
+        <tr>
+          <th scope="col">Course</th>
+          <th scope="col">Examination</th>
+          <th scope="col">Slot creation ({{ config.TIMEZONE_NAME }})</th>
+          <th scope="col">Your slots</th>
+          <th scope="col">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+          {% set exam = row.exam %}
+          <tr>
+            <td><strong>{{ exam.course.code }}</strong></td>
+            <td>{{ exam.name }}<br><span class="text-muted small">{{ exam.exam_type }}, {{ exam.duration_minutes }} min</span></td>
+            <td class="small">
+              {% if row.window == "open" %}<span class="badge bg-success">Open now</span>
+              {% elif row.window == "upcoming" %}<span class="badge bg-info text-dark">Not open yet</span>
+              {% elif row.window == "closed" %}<span class="badge bg-secondary">Closed</span>
+              {% else %}<span class="badge bg-light text-dark">Not set</span>{% endif %}
+              {% if row.window != "not_set" %}
+                <br>{{ exam.slot_creation_start|local_dt }} to {{ exam.slot_creation_end|local_dt }}
+              {% endif %}
+            </td>
+            <td>{{ row.my_slots }}</td>
+            <td><a class="btn btn-outline-primary btn-sm" href="{{ url_for('main.examiner_slots', exam_id=exam.id) }}">Manage slots</a></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% else %}
+  <p class="text-muted">You have not been assigned to any examinations yet.</p>
+{% endif %}
 {% endblock %}

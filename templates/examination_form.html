@@ -35,4 +35,50 @@
     <a class="btn btn-link" href="{{ url_for('main.admin_examinations') }}">Cancel</a>
   </form>
 </div>
+
+{% if exam %}
+<div class="form-card mt-4">
+  <h2 class="h5 mb-3">Assigned examiners ({{ assignments|length }})</h2>
+
+  {% if assignments %}
+    <ul class="list-group mb-3">
+      {% for assignment in assignments %}
+        {% set examiner = assignment.examiner %}
+        <li class="list-group-item d-flex justify-content-between align-items-center">
+          <span>
+            {{ examiner.name }} <span class="text-muted small">{{ examiner.email }}</span>
+            {% if examiner.approval_status != "approved" or not examiner.is_active %}
+              <span class="badge bg-secondary">Cannot log in</span>
+            {% endif %}
+            <span class="badge bg-light text-dark">{{ slot_counts[examiner.id] }} slot(s)</span>
+          </span>
+          {% if slot_counts[examiner.id] == 0 %}
+            <form method="post" action="{{ url_for('main.unassign_examiner', exam_id=exam.id, user_id=examiner.id) }}" class="m-0">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-outline-danger btn-sm">Unassign</button>
+            </form>
+          {% else %}
+            <span class="text-muted small">Has slots</span>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="text-muted">No examiners assigned yet.</p>
+  {% endif %}
+
+  {% if assign_form.examiner_id.choices %}
+    <form method="post" action="{{ url_for('main.assign_examiner', exam_id=exam.id) }}" class="row g-2 align-items-end">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="col-sm-8">
+        {{ assign_form.examiner_id.label(class="form-label") }}
+        {{ assign_form.examiner_id(class="form-select") }}
+      </div>
+      <div class="col-sm-4">{{ assign_form.submit(class="btn btn-primary w-100") }}</div>
+    </form>
+  {% else %}
+    <p class="text-muted small mb-0">No other approved examiners are available to assign.</p>
+  {% endif %}
+</div>
+{% endif %}
 {% endblock %}
