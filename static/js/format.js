@@ -32,31 +32,24 @@ export function titleCase(value) {
 }
 
 const BADGES = {
-  // examination
   draft: "secondary",
   slot_creation: "info",
   booking_open: "success",
   closed: "warning",
   completed: "dark",
-  // slot
   available: "success",
   full: "danger",
   cancelled: "secondary",
-  // booking
   booked: "primary",
-  // evaluation
   not_started: "light",
   submitted: "info",
   published: "success",
-  // course / account
   active: "success",
   archived: "secondary",
   inactive: "secondary",
-  // windows
   open: "success",
   upcoming: "info",
   not_set: "light",
-  // exports
   pending: "secondary",
   running: "info",
   done: "success",

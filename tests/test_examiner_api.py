@@ -21,9 +21,6 @@ def slot_payload(day_offset=3, start="10:00", end="10:30", capacity=2, **extra):
     return payload
 
 
-# Slot creation
-
-
 def test_create_slot_during_slot_creation(client, examiner_h, setup_exam):
     ids = setup_exam(status="slot_creation")
     response = client.post(f"/api/examiner/examinations/{ids['exam']}/slots", headers=examiner_h,
@@ -103,9 +100,6 @@ def test_cannot_touch_another_examiners_slot(client, examiner2_h, setup_exam):
     assert client.put(f"/api/examiner/slots/{ids['slots'][0]}", headers=examiner2_h, json=slot_payload()).status_code == 404
 
 
-# Dashboard and students
-
-
 def test_dashboard_counts(client, examiner_h, setup_exam, book):
     ids = setup_exam(status="closed", slots=[("examiner", -1, "10:00", 3), ("examiner", 3, "10:00", 3)])
     book(ids["slots"][0])
@@ -124,9 +118,6 @@ def test_booked_students_only_from_own_slots(client, examiner_h, examiner2_h, se
     mine = client.get(f"/api/examiner/examinations/{ids['exam']}/students", headers=examiner_h).get_json()
     assert [b["student"]["email"] for b in mine["bookings"]] == ["student@example.com"]
     assert mine["bookings"][0]["can_evaluate"] is True
-
-
-# Evaluation
 
 
 def test_draft_then_submit_evaluation(app, client, examiner_h, setup_exam, book):

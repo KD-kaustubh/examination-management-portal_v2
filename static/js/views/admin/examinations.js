@@ -192,7 +192,6 @@ export const AdminExamNew = {
   </div>`,
 };
 
-// The four stages the Admin moves an examination through.
 const STAGES = [
   { status: "draft", label: "Draft" },
   { status: "slot_creation", label: "Slot creation" },

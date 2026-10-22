@@ -80,7 +80,6 @@ class Cache:
             url, decode_responses=True, socket_connect_timeout=0.5, socket_timeout=0.5
         )
         self._down_until = 0.0
-        # Hit/miss counters, shown on the admin dashboard.
         self.hits = 0
         self.misses = 0
 
@@ -137,7 +136,6 @@ def get_cache():
 
 
 def cached(key, builder, ttl=None):
-    """Return the cached JSON value for key, building and storing it on a miss."""
     ttl = ttl or current_app.config["CACHE_DEFAULT_TTL"]
     return get_cache().get_or_set(key, builder, ttl)
 

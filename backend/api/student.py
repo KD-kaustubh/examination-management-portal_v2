@@ -263,9 +263,6 @@ def scorecard(evaluation_id):
     return jsonify(html=html)
 
 
-# CSV export of the examination history (a Celery job).
-
-
 def export_json(job):
     return {
         "id": job.id,

@@ -89,7 +89,6 @@ def bookable_filter(query):
 
 
 def status_change_block_reason(exam, status):
-    """Check that the timeline supports the requested status."""
     if exam.results_published and status != "completed":
         return "Results are published, so this examination stays completed."
     has_slot_window = exam.slot_creation_start is not None and exam.slot_creation_end is not None

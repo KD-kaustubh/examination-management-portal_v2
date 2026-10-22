@@ -26,7 +26,6 @@ class Config:
     CACHE_DEFAULT_TTL = int(os.environ.get("CACHE_DEFAULT_TTL", "300"))
     CACHE_STATS_TTL = int(os.environ.get("CACHE_STATS_TTL", "60"))
 
-    # Celery: broker and result backend on Redis.
     CELERY_BROKER_URL = os.environ.get("CELERY_BROKER_URL", "redis://127.0.0.1:6379/1")
     CELERY_RESULT_BACKEND = os.environ.get("CELERY_RESULT_BACKEND", "redis://127.0.0.1:6379/2")
     CELERY_TIMEZONE = os.environ.get("CELERY_TIMEZONE", "Asia/Kolkata")
@@ -35,7 +34,6 @@ class Config:
     REMINDER_HOUR = int(os.environ.get("REMINDER_HOUR", "18"))
     REMINDER_MINUTE = int(os.environ.get("REMINDER_MINUTE", "0"))
 
-    # Used for links in emails.
     APP_BASE_URL = os.environ.get("APP_BASE_URL", "http://127.0.0.1:5000")
 
     # Email (MailHog/Mailpit listens on 1025 by default).

@@ -22,8 +22,6 @@ PHONE_PATTERN = r"^[0-9+()\- ]{7,20}$"
 
 
 class ApiError(Exception):
-    """An error the API turns into a JSON response."""
-
     def __init__(self, message, status=400, errors=None):
         super().__init__(message)
         self.message = message
@@ -55,7 +53,6 @@ def now_local():
 
 
 def iso_local(value):
-    """A UTC datetime as a local "YYYY-MM-DDTHH:MM" string (None stays None)."""
     return utc_to_local(value).strftime(DATETIME_FORMAT) if value is not None else None
 
 

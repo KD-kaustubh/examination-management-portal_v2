@@ -19,7 +19,6 @@ MAX_PASSWORD = 128
 
 
 def read_profile(payload):
-    """Profile fields every role may edit about themselves."""
     return {
         "name": payload.text("name", required=True, max_len=120),
         "phone": payload.text("phone", max_len=20, pattern=PHONE_PATTERN,

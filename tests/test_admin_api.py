@@ -26,9 +26,6 @@ def create_course(client, admin_h, code="MAD2"):
     return response.get_json()["course"]["id"]
 
 
-# Dashboard
-
-
 def test_stats_counts(client, admin_h, setup_exam, book):
     ids = setup_exam(slots=[("examiner", 3, "10:00", 2)])
     book(ids["slots"][0])
@@ -49,9 +46,6 @@ def test_charts_shape(client, admin_h, setup_exam, book):
     assert sum(charts["booking_trend"]["values"]) == 1
     assert charts["popular_exams"]["values"] == [1]
     assert "Exa Miner" in charts["examiner_workload"]["labels"]
-
-
-# Courses
 
 
 def test_course_crud(client, admin_h):
@@ -79,9 +73,6 @@ def test_course_code_validation(client, admin_h):
     response = client.post("/api/admin/courses", headers=admin_h, json={"code": "bad code!", "name": ""})
     assert response.status_code == 400
     assert set(response.get_json()["errors"]) == {"code", "name"}
-
-
-# Examinations
 
 
 def test_create_examination_starts_as_draft(client, admin_h):
@@ -184,9 +175,6 @@ def test_examination_with_slots_cannot_be_deleted(client, admin_h, setup_exam):
     assert client.delete(f"/api/admin/examinations/{empty['exam']}", headers=admin_h).status_code == 200
 
 
-# Rubric
-
-
 def test_rubric_weightage_cannot_exceed_100(client, admin_h, setup_exam):
     ids = setup_exam(rubric=False)
     url = f"/api/admin/examinations/{ids['exam']}/rubric"
@@ -217,9 +205,6 @@ def test_rubric_locked_after_evaluation_starts(app, client, admin_h, setup_exam,
     response = client.delete(f"/api/admin/rubric/{ids['criteria'][0]}", headers=admin_h)
     assert response.status_code == 409
     assert "locked" in response.get_json()["error"]
-
-
-# Examiners and assignment
 
 
 def test_admin_creates_examiner_who_can_log_in(client, admin_h):

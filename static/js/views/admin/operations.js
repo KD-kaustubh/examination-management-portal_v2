@@ -7,7 +7,6 @@ export const AdminSlots = {
   data: () => ({
     slots: [], exams: [], examiners: [], loading: true, error: null,
     filters: { exam_id: "", examiner_id: "", status: "", date: "", q: "" },
-    // modals
     editSlot: null, form: {}, errors: {}, formError: null,
     reassignSlot: null, reassignOptions: [], reassignTo: "", reassignError: null,
   }),

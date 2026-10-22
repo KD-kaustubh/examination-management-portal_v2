@@ -90,15 +90,11 @@ def get_or_404(model, ident, what):
 
 
 def page_args(default_limit=100):
-    """?limit= (max 500) for long lists."""
     try:
         limit = int(request.args.get("limit", default_limit))
     except ValueError:
         limit = default_limit
     return max(1, min(limit, 500))
-
-
-# Dashboard
 
 
 def build_stats():
@@ -197,9 +193,6 @@ def charts():
     return jsonify(cached(CHARTS_KEY, build_charts, ttl=current_app.config["CACHE_STATS_TTL"]))
 
 
-# Courses
-
-
 def read_course(payload):
     values = {
         "code": payload.text("code", required=True, max_len=20, pattern=r"^[A-Za-z0-9_-]+$",
@@ -273,8 +266,6 @@ def delete_course(course_id):
     invalidate_stats()
     return jsonify(message=f"Course {code} deleted.")
 
-
-# Examinations
 
 WINDOW_FIELDS = ("slot_creation_start", "slot_creation_end", "booking_start", "booking_end")
 # Once marking has started, these fields are fixed so existing bookings and
@@ -425,7 +416,6 @@ def delete_examination(exam_id):
 
 @admin_api.patch("/examinations/<int:exam_id>/status")
 def change_status(exam_id):
-    """Open/close slot creation and booking, close or complete an examination."""
     exam = get_or_404(Examination, exam_id, "Examination")
     payload = Payload(request.get_json(silent=True))
     status = payload.choice("status", EXAM_STATUSES, required=True)
@@ -437,9 +427,6 @@ def change_status(exam_id):
     db.session.commit()
     invalidate_exam(exam.id)
     return jsonify(message=f"{exam.name} is now {exam_json(exam)['status_label']}.", examination=exam_json(exam))
-
-
-# Rubric
 
 
 def read_criterion(payload):
@@ -492,9 +479,6 @@ def delete_criterion(criterion_id):
     return jsonify(message=f"Criterion {name} deleted.")
 
 
-# Examiner assignment
-
-
 @admin_api.post("/examinations/<int:exam_id>/examiners")
 def assign_examiner(exam_id):
     exam = get_or_404(Examination, exam_id, "Examination")
@@ -535,9 +519,6 @@ def unassign_examiner(exam_id, user_id):
     db.session.commit()
     invalidate_exam(exam.id)
     return jsonify(message=f"{name} unassigned from {exam.name}.")
-
-
-# Examiners and students
 
 
 def people_query(role, args):
@@ -691,9 +672,6 @@ def student_active(user_id):
     return set_active(get_person(user_id, ROLE_STUDENT), Payload(request.get_json(silent=True)).boolean("active"))
 
 
-# Slots
-
-
 @admin_api.get("/slots")
 def list_slots():
     query = ExaminationSlot.query.join(Examination).join(Course).join(User, ExaminationSlot.examiner_id == User.id)
@@ -786,9 +764,6 @@ def reassign_slot(slot_id):
     return jsonify(message=f"Slot reassigned to {examiner.name}.", slot=slot_json(slot))
 
 
-# Bookings
-
-
 @admin_api.get("/bookings")
 def list_bookings():
     student = db.aliased(User)
@@ -842,7 +817,6 @@ def get_booking(booking_id):
 
 @admin_api.post("/bookings/<int:booking_id>/reschedule")
 def reschedule_booking(booking_id):
-    """Move a student to another slot (and so possibly another examiner)."""
     booking = get_or_404(Booking, booking_id, "Booking")
     payload = Payload(request.get_json(silent=True))
     slot_id = payload.number("slot_id", required=True, integer=True)
@@ -865,9 +839,6 @@ def admin_cancel_booking(booking_id):
     booking_rules.cancel_booking(booking, check_rules=False)
     invalidate_exam(booking.examination_id)
     return jsonify(message="Booking cancelled.", booking=booking_json(booking))
-
-
-# Results
 
 
 @admin_api.get("/examinations/<int:exam_id>/results")
@@ -896,9 +867,6 @@ def get_evaluation(evaluation_id):
     return jsonify(evaluation=evaluation_json(get_or_404(Evaluation, evaluation_id, "Evaluation")))
 
 
-# Search across everything the Admin manages.
-
-
 @admin_api.get("/search")
 def search():
     q = query_text(request.args)
@@ -924,9 +892,6 @@ def search():
         examinations=[exam_json(e, details=False) for e in exams],
         bookings=[booking_json(b) for b in bookings],
     )
-
-
-# Reports and jobs
 
 
 def read_month(value):

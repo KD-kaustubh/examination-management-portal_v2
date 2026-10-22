@@ -177,7 +177,6 @@ def students(exam_id):
 
 @examiner_api.get("/students")
 def all_students():
-    """Every student booked into any of this examiner's slots."""
     bookings = my_bookings_query().all()
     return jsonify(
         bookings=[
