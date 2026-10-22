@@ -1,4 +1,5 @@
 import os
+from datetime import timedelta
 
 from dotenv import load_dotenv
 
@@ -8,18 +9,53 @@ load_dotenv()
 class Config:
     # Dev-only fallback; set a real SECRET_KEY in .env for anything else.
     SECRET_KEY = os.environ.get("SECRET_KEY", "dev-only-insecure-key")
+    JWT_SECRET_KEY = os.environ.get("JWT_SECRET_KEY") or SECRET_KEY
+    JWT_ACCESS_TOKEN_EXPIRES = timedelta(hours=int(os.environ.get("JWT_EXPIRES_HOURS", "8")))
 
     # Left as None so create_app() can place the SQLite file in app.instance_path.
     SQLALCHEMY_DATABASE_URI = None
     DATABASE_FILENAME = os.environ.get("DATABASE_FILENAME", "emp.sqlite3")
     SQLALCHEMY_TRACK_MODIFICATIONS = False
 
-    # Times are stored as naive UTC; forms and pages use this fixed offset.
+    # Times are stored as naive UTC; the API and pages use this fixed offset.
     TIMEZONE_OFFSET_MINUTES = int(os.environ.get("TIMEZONE_OFFSET_MINUTES", "330"))
     TIMEZONE_NAME = os.environ.get("TIMEZONE_NAME", "IST")
+
+    # Redis: caching (and the token blocklist). "memory://" uses an in-process dict.
+    REDIS_URL = os.environ.get("REDIS_URL", "redis://localhost:6379/0")
+    CACHE_DEFAULT_TTL = int(os.environ.get("CACHE_DEFAULT_TTL", "300"))
+    CACHE_STATS_TTL = int(os.environ.get("CACHE_STATS_TTL", "60"))
+
+    # Celery: broker and result backend on Redis.
+    CELERY_BROKER_URL = os.environ.get("CELERY_BROKER_URL", "redis://localhost:6379/1")
+    CELERY_RESULT_BACKEND = os.environ.get("CELERY_RESULT_BACKEND", "redis://localhost:6379/2")
+    CELERY_TIMEZONE = os.environ.get("CELERY_TIMEZONE", "Asia/Kolkata")
+    CELERY_TASK_ALWAYS_EAGER = False
+    # Local time for the daily reminder job.
+    REMINDER_HOUR = int(os.environ.get("REMINDER_HOUR", "18"))
+    REMINDER_MINUTE = int(os.environ.get("REMINDER_MINUTE", "0"))
+
+    # Used for links in emails.
+    APP_BASE_URL = os.environ.get("APP_BASE_URL", "http://127.0.0.1:5000")
+
+    # Email (MailHog/Mailpit listens on 1025 by default).
+    MAIL_SERVER = os.environ.get("MAIL_SERVER", "localhost")
+    MAIL_PORT = int(os.environ.get("MAIL_PORT", "1025"))
+    MAIL_USERNAME = os.environ.get("MAIL_USERNAME") or None
+    MAIL_PASSWORD = os.environ.get("MAIL_PASSWORD") or None
+    MAIL_USE_TLS = os.environ.get("MAIL_USE_TLS", "0") == "1"
+    MAIL_DEFAULT_SENDER = os.environ.get("MAIL_DEFAULT_SENDER", "EMP <no-reply@emp.local>")
+    # When true, emails are recorded in app.extensions["outbox"] instead of sent.
+    MAIL_SUPPRESS_SEND = os.environ.get("MAIL_SUPPRESS_SEND", "0") == "1"
 
 
 class TestConfig(Config):
     TESTING = True
     SECRET_KEY = "test-secret-key"
+    JWT_SECRET_KEY = "test-jwt-secret-key-that-is-long-enough"
     SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
+    REDIS_URL = "memory://"
+    CELERY_BROKER_URL = "memory://"
+    CELERY_RESULT_BACKEND = "cache+memory://"
+    CELERY_TASK_ALWAYS_EAGER = True
+    MAIL_SUPPRESS_SEND = True

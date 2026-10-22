@@ -1,0 +1,113 @@
+"""Login, student registration, profile and logout."""
+
+from datetime import datetime, timezone
+
+from flask import Blueprint, jsonify, request
+from flask_jwt_extended import create_access_token, current_user, get_jwt
+from sqlalchemy.exc import IntegrityError
+
+from backend.api.serializers import user_json
+from backend.auth import login_block_reason, role_required
+from backend.cache import revoke_token
+from backend.models import ROLE_STUDENT, User, db
+from backend.utils import PHONE_PATTERN, ApiError, Payload, field_error
+
+auth_api = Blueprint("auth", __name__)
+
+MIN_PASSWORD = 8
+MAX_PASSWORD = 128
+
+
+def read_profile(payload):
+    """Profile fields every role may edit about themselves."""
+    return {
+        "name": payload.text("name", required=True, max_len=120),
+        "phone": payload.text("phone", max_len=20, pattern=PHONE_PATTERN,
+                              message="Use 7-20 digits, spaces, +, - or brackets."),
+        "department": payload.text("department", max_len=120),
+    }
+
+
+def read_new_password(payload, name="password"):
+    password = payload.data.get(name) or ""
+    if not isinstance(password, str) or not MIN_PASSWORD <= len(password) <= MAX_PASSWORD:
+        payload.error(name, f"Use {MIN_PASSWORD}-{MAX_PASSWORD} characters.")
+    return password
+
+
+@auth_api.post("/register")
+def register():
+    """Students register themselves; Admin and examiner accounts cannot be created here."""
+    payload = Payload(request.get_json(silent=True))
+    fields = read_profile(payload)
+    email = payload.email("email")
+    password = read_new_password(payload)
+    if payload.data.get("confirm_password") != password:
+        payload.error("confirm_password", "Passwords must match.")
+    payload.raise_if_errors()
+
+    if User.query.filter_by(email=email).first() is not None:
+        raise field_error("email", "An account with this email already exists.", 409)
+    user = User(email=email, password=password, role=ROLE_STUDENT, **fields)
+    try:
+        db.session.add(user)
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        raise field_error("email", "An account with this email already exists.", 409)
+    return jsonify(message="Registration successful. Please log in.", user=user_json(user)), 201
+
+
+@auth_api.post("/login")
+def login():
+    payload = Payload(request.get_json(silent=True))
+    email = (payload.text("email", required=True) or "").lower()
+    password = payload.data.get("password") or ""
+    if not password:
+        payload.error("password", "This field is required.")
+    payload.raise_if_errors()
+
+    user = User.query.filter_by(email=email).first()
+    if user is None or not user.check_password(password):
+        # Same message for both cases so the API does not reveal which emails exist.
+        raise ApiError("Invalid email or password.", 401)
+    reason = login_block_reason(user)
+    if reason:
+        raise ApiError(reason, 403)
+    token = create_access_token(identity=user)
+    return jsonify(access_token=token, user=user_json(user))
+
+
+@auth_api.get("/me")
+@role_required()
+def me():
+    return jsonify(user=user_json(current_user))
+
+
+@auth_api.put("/me")
+@role_required()
+def update_me():
+    payload = Payload(request.get_json(silent=True))
+    fields = read_profile(payload)
+    new_password = None
+    if payload.data.get("new_password"):
+        if not current_user.check_password(payload.data.get("current_password") or ""):
+            payload.error("current_password", "Your current password is incorrect.")
+        new_password = read_new_password(payload, "new_password")
+    payload.raise_if_errors()
+
+    for name, value in fields.items():
+        setattr(current_user, name, value)
+    if new_password:
+        current_user.set_password(new_password)
+    db.session.commit()
+    return jsonify(message="Profile updated.", user=user_json(current_user))
+
+
+@auth_api.post("/logout")
+@role_required()
+def logout():
+    claims = get_jwt()
+    remaining = claims["exp"] - datetime.now(timezone.utc).timestamp()
+    revoke_token(claims["jti"], remaining)
+    return jsonify(message="You have been logged out.")

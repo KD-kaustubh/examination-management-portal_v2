@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>{% block title %}Examination Management Portal{% endblock %}</title>
+</head>
+<body style="margin:0;padding:0;background:#f3f4f6;font-family:Segoe UI,Arial,sans-serif;color:#1f2937;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f4f6;padding:24px 0;">
+    <tr><td align="center">
+      <table role="presentation" width="640" cellpadding="0" cellspacing="0"
+             style="max-width:640px;width:100%;background:#ffffff;border-radius:8px;overflow:hidden;border:1px solid #e5e7eb;">
+        <tr><td style="background:#1e3a8a;color:#ffffff;padding:18px 24px;font-size:18px;font-weight:600;">
+          Examination Management Portal
+        </td></tr>
+        <tr><td style="padding:24px;">
+          {% block content %}{% endblock %}
+        </td></tr>
+        <tr><td style="padding:14px 24px;background:#f9fafb;color:#6b7280;font-size:12px;border-top:1px solid #e5e7eb;">
+          This is an automated message from EMP. <a href="{{ app_url }}" style="color:#1e3a8a;">Open the portal</a>
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>

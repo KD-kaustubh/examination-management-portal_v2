@@ -1,0 +1,73 @@
+{% extends "email/base.html" %}
+{% block title %}Monthly examination report – {{ stats.month_label }}{% endblock %}
+{% block content %}
+  <h2 style="margin:0 0 4px;font-size:22px;color:#111827;">Monthly examination report</h2>
+  <p style="margin:0 0 18px;color:#6b7280;">{{ stats.month_label }} · generated {{ generated }} {{ timezone }}</p>
+
+  {% set tiles = [
+    ("Examinations conducted", stats.exams_conducted),
+    ("Students evaluated", stats.students_evaluated),
+    ("Completed bookings", stats.completed_bookings),
+    ("Pending evaluations", stats.pending_evaluations),
+    ("New bookings", stats.new_bookings),
+    ("Cancellations", stats.cancellations),
+  ] %}
+  <table role="presentation" cellpadding="0" cellspacing="8" width="100%" style="margin:0 -8px 12px;">
+    {% for row in tiles|batch(3) %}
+      <tr>
+        {% for label, value in row %}
+          <td width="33%" style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;padding:12px;text-align:center;">
+            <div style="font-size:26px;font-weight:700;color:{{ '#b45309' if label == 'Pending evaluations' and value else '#1e3a8a' }};">{{ value }}</div>
+            <div style="font-size:12px;color:#6b7280;">{{ label }}</div>
+          </td>
+        {% endfor %}
+      </tr>
+    {% endfor %}
+  </table>
+
+  <h3 style="font-size:16px;margin:18px 0 8px;">Most active examiners</h3>
+  {% if stats.top_examiners %}
+    <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;font-size:14px;">
+      <tr style="background:#eef2ff;">
+        <th align="left" style="padding:8px;border:1px solid #e5e7eb;">#</th>
+        <th align="left" style="padding:8px;border:1px solid #e5e7eb;">Examiner</th>
+        <th align="left" style="padding:8px;border:1px solid #e5e7eb;">Department</th>
+        <th align="right" style="padding:8px;border:1px solid #e5e7eb;">Evaluations</th>
+      </tr>
+      {% for row in stats.top_examiners %}
+        <tr>
+          <td style="padding:8px;border:1px solid #e5e7eb;">{{ loop.index }}</td>
+          <td style="padding:8px;border:1px solid #e5e7eb;">{{ row.name }}</td>
+          <td style="padding:8px;border:1px solid #e5e7eb;">{{ row.department or "—" }}</td>
+          <td align="right" style="padding:8px;border:1px solid #e5e7eb;">{{ row.evaluations }}</td>
+        </tr>
+      {% endfor %}
+    </table>
+  {% else %}
+    <p style="color:#6b7280;">No evaluations were submitted this month.</p>
+  {% endif %}
+
+  <h3 style="font-size:16px;margin:18px 0 8px;">Examinations this month</h3>
+  {% if stats.per_exam %}
+    <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;font-size:14px;">
+      <tr style="background:#eef2ff;">
+        <th align="left" style="padding:8px;border:1px solid #e5e7eb;">Course</th>
+        <th align="left" style="padding:8px;border:1px solid #e5e7eb;">Examination</th>
+        <th align="right" style="padding:8px;border:1px solid #e5e7eb;">Completed</th>
+        <th align="right" style="padding:8px;border:1px solid #e5e7eb;">Average marks</th>
+      </tr>
+      {% for row in stats.per_exam %}
+        <tr>
+          <td style="padding:8px;border:1px solid #e5e7eb;">{{ row.course }}</td>
+          <td style="padding:8px;border:1px solid #e5e7eb;">{{ row.name }}</td>
+          <td align="right" style="padding:8px;border:1px solid #e5e7eb;">{{ row.completed }}</td>
+          <td align="right" style="padding:8px;border:1px solid #e5e7eb;">
+            {% if row.average is not none %}{{ row.average }} / {{ row.maximum|round(2) }}{% else %}—{% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+    </table>
+  {% else %}
+    <p style="color:#6b7280;">No examinations were completed this month.</p>
+  {% endif %}
+{% endblock %}

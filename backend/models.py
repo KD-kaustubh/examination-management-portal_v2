@@ -10,7 +10,6 @@ SQL skip it; only the database constraints apply there.
 
 from datetime import datetime, timezone
 
-from flask_login import UserMixin
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import CheckConstraint, ForeignKeyConstraint, Index, UniqueConstraint, event, inspect, text
 from sqlalchemy.engine import Engine
@@ -56,10 +55,15 @@ ROLE_EXAMINER = "examiner"
 ROLE_STUDENT = "student"
 ROLES = (ROLE_ADMIN, ROLE_EXAMINER, ROLE_STUDENT)
 
-APPROVAL_STATUSES = ("pending", "approved", "rejected")
 COURSE_STATUSES = ("active", "archived")
 EXAM_STATUSES = ("draft", "slot_creation", "booking_open", "closed", "completed")
-SLOT_STATUSES = ("open", "closed", "cancelled")
+EXAM_TYPES = ("viva", "practical", "project_demo", "assessment")
+
+SLOT_AVAILABLE = "available"
+SLOT_FULL = "full"
+SLOT_CANCELLED = "cancelled"
+SLOT_COMPLETED = "completed"
+SLOT_STATUSES = (SLOT_AVAILABLE, SLOT_FULL, SLOT_CANCELLED, SLOT_COMPLETED)
 
 BOOKING_BOOKED = "booked"
 BOOKING_COMPLETED = "completed"
@@ -72,28 +76,20 @@ ACTIVE_BOOKING_SQL = f"status != '{BOOKING_CANCELLED}'"
 EVALUATION_STATUSES = ("draft", "submitted", "published")
 
 
-class User(UserMixin, db.Model):
+class User(db.Model):
     __tablename__ = "users"
-    __table_args__ = (
-        CheckConstraint(_in("role", ROLES), name="ck_users_role"),
-        # Approval status applies to examiners only.
-        CheckConstraint(
-            f"(role = '{ROLE_EXAMINER}' AND {_in('approval_status', APPROVAL_STATUSES)})"
-            f" OR (role != '{ROLE_EXAMINER}' AND approval_status IS NULL)",
-            name="ck_users_approval_status",
-        ),
-    )
+    __table_args__ = (CheckConstraint(_in("role", ROLES), name="ck_users_role"),)
 
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(120), nullable=False)
     email = db.Column(db.String(255), nullable=False, unique=True)
     password_hash = db.Column(db.String(255), nullable=False)
     role = db.Column(db.String(20), nullable=False)
-    # Overrides UserMixin.is_active, so Flask-Login refuses inactive accounts.
+    # Deactivated accounts are refused at login and on every API request.
     is_active = db.Column(db.Boolean, nullable=False, default=True)
-    approval_status = db.Column(db.String(20))
     department = db.Column(db.String(120))
     phone = db.Column(db.String(30))
+    designation = db.Column(db.String(120))
     created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
 
     examiner_assignments = db.relationship("ExaminerAssignment", back_populates="examiner")
@@ -102,8 +98,6 @@ class User(UserMixin, db.Model):
 
     def __init__(self, **kwargs):
         password = kwargs.pop("password", None)
-        if kwargs.get("role") == ROLE_EXAMINER and "approval_status" not in kwargs:
-            kwargs["approval_status"] = "pending"
         super().__init__(**kwargs)
         if password is not None:
             self.set_password(password)
@@ -199,7 +193,10 @@ class Examination(db.Model):
     booking_end = db.Column(db.DateTime)
     status = db.Column(db.String(20), nullable=False, default="draft")
     results_published = db.Column(db.Boolean, nullable=False, default=False)
+    # Shown to students and included in the daily reminder.
+    instructions = db.Column(db.Text)
     created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+    updated_at = db.Column(db.DateTime, nullable=False, default=utcnow, onupdate=utcnow)
 
     course = db.relationship("Course", back_populates="examinations")
     rubric_criteria = db.relationship(
@@ -301,12 +298,17 @@ class ExaminationSlot(db.Model):
     start_time = db.Column(db.Time, nullable=False)
     end_time = db.Column(db.Time, nullable=False)
     capacity = db.Column(db.Integer, nullable=False)
-    status = db.Column(db.String(20), nullable=False, default="open")
+    status = db.Column(db.String(20), nullable=False, default=SLOT_AVAILABLE)
+    meeting_link = db.Column(db.String(500))
+    notes = db.Column(db.Text)
     created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+    updated_at = db.Column(db.DateTime, nullable=False, default=utcnow, onupdate=utcnow)
 
     examination = db.relationship("Examination", back_populates="slots")
     examiner = db.relationship("User", back_populates="slots")
-    bookings = db.relationship("Booking", back_populates="slot")
+    bookings = db.relationship(
+        "Booking", back_populates="slot", foreign_keys="[Booking.slot_id, Booking.examination_id]"
+    )
 
     @validates("capacity")
     def _validate_capacity(self, key, value):
@@ -322,6 +324,14 @@ class ExaminationSlot(db.Model):
     def available_seats(self):
         # Always derived from bookings; there is no stored seat counter.
         return max(self.capacity - self.active_booking_count(), 0)
+
+    def refresh_status(self):
+        """Switch between available and full after a booking change.
+
+        Cancelled and completed slots keep their status.
+        """
+        if self.status in (SLOT_AVAILABLE, SLOT_FULL):
+            self.status = SLOT_FULL if self.available_seats() == 0 else SLOT_AVAILABLE
 
     def validate_integrity(self, session):
         if self.start_time and self.end_time and self.end_time <= self.start_time:
@@ -367,10 +377,17 @@ class Booking(db.Model):
     status = db.Column(db.String(20), nullable=False, default=BOOKING_BOOKED)
     booked_at = db.Column(db.DateTime, nullable=False, default=utcnow)
     cancelled_at = db.Column(db.DateTime)
+    # Set when the Admin moves the booking to another slot.
+    rescheduled_from_slot_id = db.Column(db.Integer, db.ForeignKey("examination_slots.id"))
+    rescheduled_at = db.Column(db.DateTime)
+    # Local date of the last reminder email, so the daily job sends one per day.
+    reminder_sent_on = db.Column(db.Date)
 
     student = db.relationship("User", back_populates="bookings")
     # Setting `slot` fills in both slot_id and examination_id.
-    slot = db.relationship("ExaminationSlot", back_populates="bookings")
+    slot = db.relationship(
+        "ExaminationSlot", back_populates="bookings", foreign_keys=[slot_id, examination_id]
+    )
     examination = db.relationship("Examination", foreign_keys=[examination_id], viewonly=True)
     evaluation = db.relationship("Evaluation", back_populates="booking", uselist=False)
 
@@ -407,6 +424,8 @@ class Evaluation(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     booking_id = db.Column(db.Integer, db.ForeignKey("bookings.id"), nullable=False, unique=True)
+    # The examiner who saved the evaluation (the slot's examiner at that time).
+    examiner_id = db.Column(db.Integer, db.ForeignKey("users.id"), index=True)
     total_marks = db.Column(db.Float)
     remarks = db.Column(db.Text)
     status = db.Column(db.String(20), nullable=False, default="draft")
@@ -414,6 +433,7 @@ class Evaluation(db.Model):
     published_at = db.Column(db.DateTime)
 
     booking = db.relationship("Booking", back_populates="evaluation")
+    examiner = db.relationship("User", foreign_keys=[examiner_id])
     scores = db.relationship(
         "EvaluationScore", back_populates="evaluation", cascade="all, delete-orphan"
     )
@@ -465,6 +485,28 @@ class EvaluationScore(db.Model):
         slot = booking.resolved_slot(session) if booking else None
         if slot is not None and slot.examination_id != criterion.examination_id:
             raise ValueError("Rubric criterion belongs to a different examination.")
+
+
+EXPORT_STATUSES = ("pending", "running", "done", "failed")
+
+
+class ExportJob(db.Model):
+    """A user-triggered background export (examination history as CSV)."""
+
+    __tablename__ = "export_jobs"
+    __table_args__ = (CheckConstraint(_in("status", EXPORT_STATUSES), name="ck_export_jobs_status"),)
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
+    status = db.Column(db.String(20), nullable=False, default="pending")
+    task_id = db.Column(db.String(64))
+    file_name = db.Column(db.String(255))
+    row_count = db.Column(db.Integer)
+    error = db.Column(db.Text)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+    finished_at = db.Column(db.DateTime)
+
+    user = db.relationship("User")
 
 
 @event.listens_for(Session, "before_flush")
