@@ -9,9 +9,11 @@ import csv
 import io
 import logging
 import os
+import time
 import uuid
 from datetime import date, datetime, timedelta
 
+import redis
 from celery import shared_task
 from flask import current_app, render_template
 from kombu.exceptions import OperationalError as BrokerError
@@ -39,14 +41,29 @@ from backend.utils import display_local, now_local
 log = logging.getLogger(__name__)
 
 
+BROKER_RETRY_AFTER_SECONDS = 30
+_broker_down_until = 0.0
+
+
 def queue_task(task, *args):
     """Queue a task; return its id, or None when the broker is unreachable.
 
-    Notifications are best-effort: a missing worker must never break a booking.
+    Notifications are best-effort: a missing broker must never slow down or
+    break a booking, so publishing is not retried and, after a failure, the
+    broker is skipped for a short while.
     """
+    global _broker_down_until
+    if time.monotonic() < _broker_down_until:
+        log.warning("Broker marked unavailable; %s not queued.", task.name)
+        return None
     try:
-        return task.delay(*args).id
+        broker_url = task.app.conf.broker_url or ""
+        # Kombu retries a refused connection for a long time, so check first.
+        if broker_url.startswith("redis://") and not task.app.conf.task_always_eager:
+            redis.Redis.from_url(broker_url, socket_connect_timeout=1, socket_timeout=1).ping()
+        return task.apply_async(args=args, retry=False).id
     except (BrokerError, RedisError, ConnectionError, OSError) as exc:
+        _broker_down_until = time.monotonic() + BROKER_RETRY_AFTER_SECONDS
         log.warning("Could not queue %s: %s", task.name, exc)
         return None
 

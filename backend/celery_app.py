@@ -33,7 +33,12 @@ def celery_init_app(app):
         result_expires=3600,
         broker_connection_retry_on_startup=True,
         # Fail fast when Redis is down instead of hanging the web request.
-        broker_transport_options={"max_retries": 1, "interval_start": 0, "interval_step": 0.2},
+        broker_connection_timeout=2,
+        broker_transport_options={"socket_connect_timeout": 1, "socket_timeout": 3, "max_retries": 0},
+        result_backend_transport_options={"socket_connect_timeout": 1, "socket_timeout": 3},
+        redis_socket_connect_timeout=1,
+        redis_socket_timeout=3,
+        redis_retry_on_timeout=False,
         imports=("backend.tasks",),
         beat_schedule={
             "daily-examination-reminders": {

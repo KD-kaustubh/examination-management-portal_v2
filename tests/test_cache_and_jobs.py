@@ -1,0 +1,148 @@
+"""Redis cache helpers and Celery jobs (run eagerly in tests)."""
+
+from datetime import date, timedelta
+
+import redis
+from kombu.exceptions import OperationalError
+
+from backend import tasks
+from backend.cache import Cache, MemoryStore, cached, get_cache, invalidate_exam, schedule_key
+from backend.models import Booking, Evaluation, User, db, utcnow
+
+
+def test_memory_store_expiry():
+    store = MemoryStore()
+    store.setex("a", 1, "x")
+    assert store.get("a") == "x"
+    store._data["a"] = ("x", 0)  # expired
+    assert store.get("a") is None
+
+
+def test_cached_value_reused_until_invalidated(app):
+    with app.app_context():
+        calls = []
+
+        def build():
+            calls.append(1)
+            return {"n": len(calls)}
+
+        assert cached(schedule_key(1), build) == {"n": 1}
+        assert cached(schedule_key(1), build) == {"n": 1}
+        invalidate_exam(1)
+        assert cached(schedule_key(1), build) == {"n": 2}
+        assert get_cache().hits == 1
+
+
+def test_cache_falls_back_when_redis_is_down(app):
+    class Broken:
+        def get(self, key):
+            raise redis.ConnectionError("down")
+
+        setex = delete = get
+
+    with app.app_context():
+        cache = Cache("memory://")
+        cache.store = Broken()
+        assert cache.get_or_set("k", lambda: 42, 10) == 42
+        # Skipped (not retried) for a while after the failure.
+        assert cache.get_or_set("k", lambda: 43, 10) == 43
+        assert not cache._available()
+
+
+def test_queue_task_survives_missing_broker(app, monkeypatch):
+    def fail(*args, **kwargs):
+        raise OperationalError("broker down")
+
+    monkeypatch.setattr(tasks.send_booking_email, "apply_async", fail)
+    with app.app_context():
+        assert tasks.queue_task(tasks.send_booking_email, 1, "booked") is None
+        # Circuit open: not even attempted now.
+        assert tasks.queue_task(tasks.send_booking_email, 1, "booked") is None
+
+
+def test_booking_still_works_without_broker(client, student_h, setup_exam, monkeypatch):
+    monkeypatch.setattr(tasks, "_broker_down_until", float("inf"))
+    ids = setup_exam(slots=[("examiner", 3, "10:00", 2)])
+    assert client.post(f"/api/student/slots/{ids['slots'][0]}/book", headers=student_h).status_code == 201
+
+
+def test_daily_reminders_sent_once_per_day(app, setup_exam, book, outbox):
+    ids = setup_exam(slots=[("examiner", 1, "10:00", 3), ("examiner", 5, "10:00", 3)])
+    tomorrow_booking = book(ids["slots"][0])
+    book(ids["slots"][1], student_key="student2")  # 5 days away: no reminder
+    with app.app_context():
+        result = tasks.send_daily_reminders.apply().get()
+        assert result == {"students": 1, "bookings": 1}
+        assert db.session.get(Booking, tomorrow_booking).reminder_sent_on is not None
+        assert tasks.send_daily_reminders.apply().get() == {"students": 0, "bookings": 0}
+
+    message = outbox[0]
+    assert message["To"] == "student@example.com"
+    html = message.get_body(("html",)).get_content()
+    for text in ("Viva", "Exa Miner", "Tomorrow", "Bring your ID."):
+        assert text in html
+
+
+def test_monthly_report(app, client, examiner_h, setup_exam, book, outbox):
+    ids = setup_exam(status="closed", slots=[("examiner", -1, "10:00", 3)])
+    booking_id = book(ids["slots"][0])
+    book(ids["slots"][0], student_key="student2")  # left pending
+    concepts, communication = ids["criteria"]
+    client.put(f"/api/examiner/bookings/{booking_id}/evaluation", headers=examiner_h,
+               json={"scores": {str(concepts): 10, str(communication): 5}, "submit": True})
+
+    with app.app_context():
+        # Report on the month in which the slot and evaluation happened.
+        slot_month = db.session.get(Booking, booking_id).slot.exam_date.replace(day=1)
+        evaluated = db.session.query(Evaluation).one().evaluated_at
+        assert evaluated.date().replace(day=1) == utcnow().date().replace(day=1)
+        stats = tasks.monthly_stats(slot_month)
+        assert stats["completed_bookings"] == 1
+        assert stats["exams_conducted"] == 1
+        assert stats["pending_evaluations"] == 1
+        if slot_month == utcnow().date().replace(day=1):
+            assert stats["students_evaluated"] == 1
+            assert stats["top_examiners"][0]["name"] == "Exa Miner"
+
+        result = tasks.send_monthly_report.apply(args=(slot_month.isoformat(),)).get()
+        assert result["recipients"] == 1
+    report = outbox[-1]
+    assert report["To"] == "admin@example.com"
+    assert "Monthly examination report" in report.get_body(("html",)).get_content()
+
+
+def test_previous_month():
+    assert tasks.previous_month(date(2026, 1, 15)) == date(2025, 12, 1)
+    assert tasks.next_month(date(2026, 12, 1)) == date(2027, 1, 1)
+
+
+def test_admin_triggers_jobs(client, admin_h, outbox):
+    assert client.post("/api/admin/jobs/reminders", headers=admin_h).status_code == 202
+    response = client.post("/api/admin/reports/monthly", headers=admin_h, json={"month": "2026-09"})
+    assert response.status_code == 202
+    preview = client.get("/api/admin/reports/monthly?month=2026-09", headers=admin_h).get_json()
+    assert "September 2026" in preview["html"]
+    assert client.get("/api/admin/reports/monthly?month=bad", headers=admin_h).status_code == 400
+
+
+def test_beat_schedule(app):
+    schedule = app.extensions["celery"].conf.beat_schedule
+    assert schedule["daily-examination-reminders"]["task"] == "emp.send_daily_reminders"
+    assert schedule["monthly-examination-report"]["schedule"].day_of_month == {1}
+
+
+def test_seed_demo_command(app, monkeypatch):
+    monkeypatch.setenv("ADMIN_EMAIL", "admin@example.com")
+    monkeypatch.setenv("ADMIN_PASSWORD", "admin-password")
+    result = app.test_cli_runner().invoke(args=["seed-demo"])
+    assert result.exit_code == 0, result.output
+    with app.app_context():
+        assert User.query.filter_by(role="examiner").count() == 3
+        assert Evaluation.query.filter_by(status="published").count() == 4
+    again = app.test_cli_runner().invoke(args=["seed-demo"])
+    assert again.exit_code != 0
+
+
+def test_reminder_window_uses_local_dates(app):
+    with app.app_context():
+        assert tasks.next_month(date(2026, 2, 1)) - timedelta(days=1) == date(2026, 2, 28)

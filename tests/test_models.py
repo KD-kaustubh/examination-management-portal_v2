@@ -4,7 +4,6 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
-from app import load_user
 from backend.models import (
     Booking,
     Course,
@@ -46,19 +45,25 @@ def test_invalid_role_rejected(db):
         User(name="A", email="a@example.com", password="pw123456", role="superuser")
 
 
-def test_approval_status_only_for_examiners(db, examiner, student):
-    assert examiner.approval_status == "pending"
-    assert student.approval_status is None
+def test_slot_status_follows_capacity(db, student, make_slot):
+    slot = make_slot(capacity=1)
+    assert slot.status == "available"
 
-    student.approval_status = "approved"
-    with pytest.raises(IntegrityError):
-        db.session.commit()
+    booking = Booking(student=student, slot=slot)
+    db.session.add(booking)
+    db.session.flush()
+    slot.refresh_status()
+    assert slot.status == "full"
 
+    booking.cancel()
+    db.session.flush()
+    slot.refresh_status()
+    assert slot.status == "available"
 
-def test_user_works_with_flask_login(db, student):
-    assert student.get_id() == str(student.id)
-    assert student.is_active is True
-    assert load_user(student.get_id()) is student
+    # Cancelled and completed slots keep their status.
+    slot.status = "cancelled"
+    slot.refresh_status()
+    assert slot.status == "cancelled"
 
 
 def test_course_code_unique(db):

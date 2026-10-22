@@ -1,25 +1,29 @@
-"""Shared helpers for tests that drive the app through HTTP requests."""
+"""Shared helpers for tests that drive the JSON API."""
 
-import re
-from urllib.parse import quote
+from datetime import timedelta
 
-from backend.models import User
+from backend.models import User, utcnow
 
 PASSWORD = "secret-pass"
-CSRF_RE = re.compile(r'name="csrf_token"[^>]*value="([^"]+)"')
 
 
-def csrf_token(client, path="/login"):
-    """Read the real CSRF token from a rendered page, as a browser would."""
-    html = client.get(path).get_data(as_text=True)
-    return CSRF_RE.search(html).group(1)
-
-
-def login(client, email, password=PASSWORD, next_url=None):
-    path = "/login" if next_url is None else f"/login?next={quote(next_url, safe='')}"
-    return client.post(path, data={"email": email, "password": password, "csrf_token": csrf_token(client)})
+def login(client, email, password=PASSWORD):
+    """Log in and return the Authorization header for later requests."""
+    response = client.post("/api/auth/login", json={"email": email, "password": password})
+    assert response.status_code == 200, response.get_json()
+    return {"Authorization": f"Bearer {response.get_json()['access_token']}"}
 
 
 def find_user(app, email):
     with app.app_context():
         return User.query.filter_by(email=email).first()
+
+
+def hours_from_now(hours):
+    """A naive UTC datetime, as stored in the database."""
+    return utcnow().replace(second=0, microsecond=0) + timedelta(hours=hours)
+
+
+def local_iso(dt, offset_minutes=330):
+    """A UTC datetime as the local "YYYY-MM-DDTHH:MM" string the API uses."""
+    return (dt + timedelta(minutes=offset_minutes)).strftime("%Y-%m-%dT%H:%M")

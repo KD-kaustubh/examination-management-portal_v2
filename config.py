@@ -22,13 +22,13 @@ class Config:
     TIMEZONE_NAME = os.environ.get("TIMEZONE_NAME", "IST")
 
     # Redis: caching (and the token blocklist). "memory://" uses an in-process dict.
-    REDIS_URL = os.environ.get("REDIS_URL", "redis://localhost:6379/0")
+    REDIS_URL = os.environ.get("REDIS_URL", "redis://127.0.0.1:6379/0")
     CACHE_DEFAULT_TTL = int(os.environ.get("CACHE_DEFAULT_TTL", "300"))
     CACHE_STATS_TTL = int(os.environ.get("CACHE_STATS_TTL", "60"))
 
     # Celery: broker and result backend on Redis.
-    CELERY_BROKER_URL = os.environ.get("CELERY_BROKER_URL", "redis://localhost:6379/1")
-    CELERY_RESULT_BACKEND = os.environ.get("CELERY_RESULT_BACKEND", "redis://localhost:6379/2")
+    CELERY_BROKER_URL = os.environ.get("CELERY_BROKER_URL", "redis://127.0.0.1:6379/1")
+    CELERY_RESULT_BACKEND = os.environ.get("CELERY_RESULT_BACKEND", "redis://127.0.0.1:6379/2")
     CELERY_TIMEZONE = os.environ.get("CELERY_TIMEZONE", "Asia/Kolkata")
     CELERY_TASK_ALWAYS_EAGER = False
     # Local time for the daily reminder job.
