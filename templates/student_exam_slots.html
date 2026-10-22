@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}{{ exam.name }} · Examination Management Portal{% endblock %}
+{% block content %}
+<h1 class="h3 mb-1">{{ exam.course.code }} {{ exam.name }}</h1>
+<p class="text-muted small">
+  {{ exam.exam_type }}, {{ exam.duration_minutes }} min, {{ "%g"|format(exam.maximum_marks) }} marks.
+  Booking closes {{ exam.booking_end|local_dt }} ({{ config.TIMEZONE_NAME }}).
+</p>
+
+{% if my_booking %}
+  <div class="alert alert-success">
+    You are booked for {{ my_booking.slot.exam_date.strftime("%d %b %Y") }} at
+    {{ my_booking.slot.start_time.strftime("%H:%M") }}. You can hold only one booking per examination.
+  </div>
+{% endif %}
+
+{% if slots %}
+  <div class="table-responsive">
+    <table class="table table-sm align-middle bg-white">
+      <thead>
+        <tr>
+          <th scope="col">Date</th>
+          <th scope="col">Time</th>
+          <th scope="col">Examiner</th>
+          <th scope="col">Seats left</th>
+          <th scope="col"></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for slot in slots %}
+          {% set seats = slot.available_seats() %}
+          <tr>
+            <td>{{ slot.exam_date.strftime("%d %b %Y") }}</td>
+            <td>{{ slot.start_time.strftime("%H:%M") }}–{{ slot.end_time.strftime("%H:%M") }}</td>
+            <td>{{ slot.examiner.name }}</td>
+            <td>{{ seats }} of {{ slot.capacity }}</td>
+            <td>
+              {% if my_booking and my_booking.slot_id == slot.id %}
+                <span class="badge bg-success">Your slot</span>
+              {% elif my_booking %}
+                <span class="text-muted small">—</span>
+              {% elif seats == 0 %}
+                <span class="badge bg-secondary">Full</span>
+              {% else %}
+                <form method="post" action="{{ url_for('main.book_slot', slot_id=slot.id) }}" class="m-0">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="btn btn-primary btn-sm">Book</button>
+                </form>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% else %}
+  <p class="text-muted">No slots are available for this examination yet.</p>
+{% endif %}
+
+<a href="{{ url_for('main.student_examinations') }}">&larr; Back to examinations</a>
+{% endblock %}

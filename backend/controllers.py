@@ -1,11 +1,11 @@
-from datetime import timedelta
+from datetime import datetime, timedelta
 from functools import wraps
 from urllib.parse import urlsplit
 
 from flask import Blueprint, abort, current_app, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required, login_user, logout_user
 from flask_wtf import FlaskForm
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, OperationalError
 from wtforms import (
     DateField,
     DateTimeLocalField,
@@ -30,11 +30,14 @@ from wtforms.validators import (
 )
 
 from backend.models import (
+    BOOKING_BOOKED,
+    BOOKING_CANCELLED,
     COURSE_STATUSES,
     EXAM_STATUSES,
     ROLE_ADMIN,
     ROLE_EXAMINER,
     ROLE_STUDENT,
+    Booking,
     Course,
     Examination,
     ExaminationSlot,
@@ -423,7 +426,10 @@ def examiner_dashboard():
 @main.get("/student/dashboard")
 @role_required(ROLE_STUDENT)
 def student_dashboard():
-    return render_template("student_dashboard.html")
+    upcoming, _history = student_bookings_split()
+    return render_template(
+        "student_dashboard.html", upcoming=upcoming, open_exam_count=len(bookable_examinations())
+    )
 
 
 @main.get("/admin/courses")
@@ -638,9 +644,8 @@ def unassign_examiner(exam_id, user_id):
     return back
 
 
-def slot_window_state(exam):
-    """Where "now" sits relative to the exam's slot-creation window (stored in UTC)."""
-    start, end = exam.slot_creation_start, exam.slot_creation_end
+def window_state(start, end):
+    """Where "now" sits relative to a window stored in UTC."""
     if start is None or end is None:
         return "not_set"
     now = utcnow()
@@ -649,6 +654,10 @@ def slot_window_state(exam):
     if now > end:
         return "closed"
     return "open"
+
+
+def slot_window_state(exam):
+    return window_state(exam.slot_creation_start, exam.slot_creation_end)
 
 
 def slot_window_message(exam):
@@ -815,3 +824,173 @@ def cancel_slot(slot_id):
     db.session.commit()
     flash("Slot cancelled.", "success")
     return back
+
+
+# Student booking. Slot dates and times are local (IST) wall-clock values;
+# booking windows are stored in UTC like every other DateTime column.
+
+
+def now_local():
+    return utc_to_local(utcnow())
+
+
+def slot_start_local(slot):
+    return datetime.combine(slot.exam_date, slot.start_time)
+
+
+def slot_has_started(slot):
+    return slot_start_local(slot) <= now_local()
+
+
+def booking_window_state(exam):
+    return window_state(exam.booking_start, exam.booking_end)
+
+
+def booking_window_message(exam):
+    state = booking_window_state(exam)
+    if state == "not_set":
+        return "Booking is not open for this examination."
+    if state == "upcoming":
+        return f"Booking opens on {local_dt_filter(exam.booking_start)}."
+    return f"Booking closed on {local_dt_filter(exam.booking_end)}."
+
+
+def is_bookable_examination(exam):
+    return exam.course.status == "active" and booking_window_state(exam) == "open"
+
+
+def bookable_examinations():
+    """Examinations of active courses whose booking window is open right now."""
+    now = utcnow()
+    return (
+        Examination.query.join(Course)
+        .filter(
+            Course.status == "active",
+            Examination.booking_start <= now,
+            Examination.booking_end >= now,
+        )
+        .order_by(Course.code, Examination.name)
+        .all()
+    )
+
+
+def active_booking_for(exam_id):
+    """The current student's non-cancelled booking for an examination, if any."""
+    return Booking.query.filter(
+        Booking.student_id == current_user.id,
+        Booking.examination_id == exam_id,
+        Booking.status != BOOKING_CANCELLED,
+    ).first()
+
+
+def booking_block_reason(slot):
+    """Why the current student cannot book this slot, or None if they can."""
+    exam = slot.examination
+    if exam.course.status != "active":
+        return "This examination's course has been archived, so it cannot be booked."
+    if booking_window_state(exam) != "open":
+        return booking_window_message(exam)
+    if slot.status != "open":
+        return "This slot is no longer available."
+    if slot_has_started(slot):
+        return "This slot has already started and can no longer be booked."
+    existing = active_booking_for(exam.id)
+    if existing is not None:
+        if existing.slot_id == slot.id:
+            return "You have already booked this slot."
+        return "You already have a booking for this examination."
+    if slot.available_seats() == 0:
+        return "This slot is full."
+    return None
+
+
+def student_bookings_split():
+    """The current student's bookings as (upcoming, history)."""
+    bookings = (
+        Booking.query.filter_by(student_id=current_user.id)
+        .join(ExaminationSlot, Booking.slot_id == ExaminationSlot.id)
+        .order_by(ExaminationSlot.exam_date, ExaminationSlot.start_time, Booking.id)
+        .all()
+    )
+    upcoming = [b for b in bookings if b.status == BOOKING_BOOKED and not slot_has_started(b.slot)]
+    history = [b for b in reversed(bookings) if b not in upcoming]
+    return upcoming, history
+
+
+@main.get("/student/examinations")
+@role_required(ROLE_STUDENT)
+def student_examinations():
+    exams = bookable_examinations()
+    booked_exam_ids = {
+        b.examination_id
+        for b in Booking.query.filter(Booking.student_id == current_user.id, Booking.status != BOOKING_CANCELLED)
+    }
+    return render_template("student_examinations.html", exams=exams, booked_exam_ids=booked_exam_ids)
+
+
+@main.get("/student/examinations/<int:exam_id>")
+@role_required(ROLE_STUDENT)
+def student_examination(exam_id):
+    exam = db.get_or_404(Examination, exam_id)
+    if not is_bookable_examination(exam):
+        abort(404)
+    slots = (
+        ExaminationSlot.query.filter_by(examination_id=exam.id, status="open")
+        .order_by(ExaminationSlot.exam_date, ExaminationSlot.start_time)
+        .all()
+    )
+    slots = [s for s in slots if not slot_has_started(s)]
+    return render_template(
+        "student_exam_slots.html", exam=exam, slots=slots, my_booking=active_booking_for(exam.id)
+    )
+
+
+@main.post("/student/slots/<int:slot_id>/book")
+@role_required(ROLE_STUDENT)
+def book_slot(slot_id):
+    slot = db.get_or_404(ExaminationSlot, slot_id)
+    exam = slot.examination
+    if is_bookable_examination(exam):
+        back = redirect(url_for("main.student_examination", exam_id=exam.id))
+    else:
+        back = redirect(url_for("main.student_examinations"))
+
+    reason = booking_block_reason(slot)
+    if reason:
+        flash(reason, "warning")
+        return back
+
+    try:
+        db.session.add(Booking(student_id=current_user.id, slot=slot))
+        db.session.flush()
+        # Count again inside the same transaction, after our own insert. SQLite
+        # allows one writer at a time, so a booking committed by another request
+        # is included here and the seat can never be oversold.
+        if slot.active_booking_count() > slot.capacity:
+            db.session.rollback()
+            flash("This slot is full.", "warning")
+            return back
+        db.session.commit()
+    except IntegrityError:
+        # The partial unique index: one active booking per student per examination.
+        db.session.rollback()
+        flash("You already have a booking for this examination.", "warning")
+        return back
+    except OperationalError:
+        db.session.rollback()
+        flash("The portal is busy right now. Please try booking again.", "danger")
+        return back
+    except ValueError:
+        db.session.rollback()
+        flash("This booking could not be made.", "danger")
+        return back
+
+    flash(f"Booked {exam.name} on {slot.exam_date:%d %b %Y} at {slot.start_time:%H:%M}.", "success")
+    return redirect(url_for("main.student_bookings"))
+
+
+@main.get("/student/bookings")
+@role_required(ROLE_STUDENT)
+def student_bookings():
+    upcoming, history = student_bookings_split()
+    return render_template("student_bookings.html", upcoming=upcoming, history=history)
