@@ -20,11 +20,12 @@
         <strong>{{ booking.slot.examination.course.code }} {{ booking.slot.examination.name }}</strong>,
         {{ booking.slot.exam_date.strftime("%d %b %Y") }} at {{ booking.slot.start_time.strftime("%H:%M") }}
         <span class="text-muted small">with {{ booking.slot.examiner.name }}</span>
+        {% if booking.id in cancellable_ids %}<span class="badge bg-light text-dark">Can be cancelled</span>{% endif %}
       </li>
     {% endfor %}
   </ul>
 {% else %}
   <p class="text-muted">You have no upcoming bookings.</p>
 {% endif %}
-<a href="{{ url_for('main.student_bookings') }}">View all my bookings</a>
+<a href="{{ url_for('main.student_bookings') }}">View or cancel my bookings</a>
 {% endblock %}

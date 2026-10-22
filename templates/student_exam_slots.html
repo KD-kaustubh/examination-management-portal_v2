@@ -10,7 +10,8 @@
 {% if my_booking %}
   <div class="alert alert-success">
     You are booked for {{ my_booking.slot.exam_date.strftime("%d %b %Y") }} at
-    {{ my_booking.slot.start_time.strftime("%H:%M") }}. You can hold only one booking per examination.
+    {{ my_booking.slot.start_time.strftime("%H:%M") }}. You can hold only one booking per examination;
+    to change slot, cancel it from <a href="{{ url_for('main.student_bookings') }}">My bookings</a> first.
   </div>
 {% endif %}
 

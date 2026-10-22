@@ -428,7 +428,10 @@ def examiner_dashboard():
 def student_dashboard():
     upcoming, _history = student_bookings_split()
     return render_template(
-        "student_dashboard.html", upcoming=upcoming, open_exam_count=len(bookable_examinations())
+        "student_dashboard.html",
+        upcoming=upcoming,
+        cancellable_ids=cancellable_booking_ids(upcoming),
+        open_exam_count=len(bookable_examinations()),
     )
 
 
@@ -993,4 +996,44 @@ def book_slot(slot_id):
 @role_required(ROLE_STUDENT)
 def student_bookings():
     upcoming, history = student_bookings_split()
-    return render_template("student_bookings.html", upcoming=upcoming, history=history)
+    return render_template(
+        "student_bookings.html",
+        upcoming=upcoming,
+        history=history,
+        cancellable_ids=cancellable_booking_ids(upcoming),
+    )
+
+
+def cancellation_block_reason(booking):
+    """Why this booking cannot be cancelled now, or None if it can."""
+    if booking.status == BOOKING_CANCELLED:
+        return "This booking is already cancelled."
+    if booking.status != BOOKING_BOOKED:
+        return "Completed bookings cannot be cancelled."
+    if slot_has_started(booking.slot):
+        return "This slot has already started, so the booking can no longer be cancelled."
+    if booking_window_state(booking.slot.examination) != "open":
+        return "Bookings can only be cancelled while the booking window is open."
+    return None
+
+
+def cancellable_booking_ids(bookings):
+    """Used only to decide which Cancel buttons to show; the POST checks again."""
+    return {b.id for b in bookings if cancellation_block_reason(b) is None}
+
+
+@main.post("/student/bookings/<int:booking_id>/cancel")
+@role_required(ROLE_STUDENT)
+def cancel_booking(booking_id):
+    # Filtering by student_id means another student's booking is simply "not found".
+    booking = Booking.query.filter_by(id=booking_id, student_id=current_user.id).first_or_404()
+    reason = cancellation_block_reason(booking)
+    if reason:
+        flash(reason, "warning")
+        return redirect(url_for("main.student_bookings"))
+
+    exam_name = booking.slot.examination.name
+    booking.cancel()  # keeps the row, sets status and cancelled_at
+    db.session.commit()
+    flash(f"Your booking for {exam_name} has been cancelled. The seat is free again.", "success")
+    return redirect(url_for("main.student_bookings"))

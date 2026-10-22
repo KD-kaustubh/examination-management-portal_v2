@@ -480,3 +480,207 @@ def test_get_cannot_book(app, student_client, world):
 
 def test_bookings_page_is_read_only(student_client):
     assert student_client.post("/student/bookings", data={"csrf_token": csrf_token(student_client, "/student/dashboard")}).status_code == 405
+
+
+# Cancellation (Milestone 4B-2)
+
+
+def cancel(client, booking_id, token="from-page"):
+    data = {}
+    if token == "from-page":
+        data["csrf_token"] = csrf_token(client, "/student/dashboard")
+    elif token is not None:
+        data["csrf_token"] = token
+    return client.post(f"/student/bookings/{booking_id}/cancel", data=data)
+
+
+def get_booking(app, booking_id):
+    with app.app_context():
+        return db.session.get(Booking, booking_id)
+
+
+def test_student_can_cancel_own_booking_and_history_is_kept(app, student_client, world):
+    booking_id = add_booking(app, world["student"], world["future"])
+
+    response = cancel(student_client, booking_id)
+
+    assert response.status_code == 302
+    assert response.headers["Location"] == "/student/bookings"
+    booking = get_booking(app, booking_id)
+    assert booking.status == "cancelled"
+    assert booking.cancelled_at is not None
+    assert len(bookings_for(app, student_id=world["student"])) == 1  # row kept, not deleted
+    html = student_client.get("/student/bookings").get_data(as_text=True)
+    assert "Your booking for Viva 1 has been cancelled." in html
+    assert "Upcoming (0)" in html and "History (1)" in html
+
+
+def test_cancellation_releases_capacity_for_another_student(app, student_client, world, create_user):
+    booking_id = add_booking(app, world["student"], world["single"])
+    assert seats(app, world["single"]) == 0
+
+    cancel(student_client, booking_id)
+
+    assert seats(app, world["single"]) == 1
+    create_user("next.student@example.com")
+    other_client = app.test_client()
+    login(other_client, "next.student@example.com")
+    assert book(other_client, world["single"]).status_code == 302
+    assert [b.status for b in bookings_for(app, world["single"])] == ["cancelled", "booked"]
+
+
+def test_student_can_rebook_another_slot_after_cancelling(app, student_client, world):
+    booking_id = add_booking(app, world["student"], world["future"])
+    cancel(student_client, booking_id)
+
+    assert book(student_client, world["future2"]).status_code == 302
+    assert [b.status for b in bookings_for(app, student_id=world["student"])] == ["cancelled", "booked"]
+
+
+def test_repeated_cancellation_is_safe(app, student_client, world):
+    booking_id = add_booking(app, world["student"], world["future"])
+    cancel(student_client, booking_id)
+    first_cancelled_at = get_booking(app, booking_id).cancelled_at
+
+    response = cancel(student_client, booking_id)
+
+    assert response.status_code == 302
+    booking = get_booking(app, booking_id)
+    assert (booking.status, booking.cancelled_at) == ("cancelled", first_cancelled_at)
+    assert "This booking is already cancelled." in student_client.get("/student/bookings").get_data(as_text=True)
+
+
+def test_completed_booking_cannot_be_cancelled(app, student_client, world):
+    booking_id = add_booking(app, world["student"], world["future"], status="completed")
+
+    cancel(student_client, booking_id)
+
+    assert get_booking(app, booking_id).status == "completed"
+    assert "Completed bookings cannot be cancelled." in student_client.get("/student/bookings").get_data(as_text=True)
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"booking_start": None, "booking_end": None},
+        {"booking_start": datetime(2030, 1, 1), "booking_end": datetime(2030, 1, 10, 6, 0)},
+    ],
+    ids=["not_set", "closed"],
+)
+def test_cancellation_requires_open_booking_window(app, student_client, world, fields):
+    booking_id = add_booking(app, world["student"], world["future"])
+    update_exam(app, world["exam"], **fields)
+
+    cancel(student_client, booking_id)
+
+    assert get_booking(app, booking_id).status == "booked"
+    html = student_client.get("/student/bookings").get_data(as_text=True)
+    assert "Bookings can only be cancelled while the booking window is open." in html
+    assert "Cancel booking" not in html
+
+
+def test_cancellation_allowed_at_exact_window_close(app, student_client, world):
+    # window_state() treats both ends as inclusive; cancellation must agree.
+    booking_id = add_booking(app, world["student"], world["future"])
+    update_exam(app, world["exam"], booking_end=FIXED_UTC)
+
+    cancel(student_client, booking_id)
+
+    assert get_booking(app, booking_id).status == "cancelled"
+
+
+def test_cancellation_rejected_once_slot_has_started(app, student_client, world):
+    booking_id = add_booking(app, world["student"], world["started"])
+
+    cancel(student_client, booking_id)
+
+    assert get_booking(app, booking_id).status == "booked"
+    assert "already started" in student_client.get("/student/bookings").get_data(as_text=True)
+
+
+def test_cancellation_rejected_at_exact_slot_start(app, student_client, world, monkeypatch):
+    booking_id = add_booking(app, world["student"], world["later_today"])  # starts 12:30 IST
+    monkeypatch.setattr("backend.controllers.utcnow", lambda: datetime(2030, 1, 10, 7, 0))  # 12:30 IST
+
+    cancel(student_client, booking_id)
+
+    assert get_booking(app, booking_id).status == "booked"
+
+
+def test_cancellation_allowed_just_before_slot_start(app, student_client, world, monkeypatch):
+    booking_id = add_booking(app, world["student"], world["later_today"])
+    monkeypatch.setattr("backend.controllers.utcnow", lambda: datetime(2030, 1, 10, 6, 59))  # 12:29 IST
+
+    cancel(student_client, booking_id)
+
+    assert get_booking(app, booking_id).status == "cancelled"
+
+
+def test_cancel_button_shown_only_when_allowed(app, student_client, world):
+    add_booking(app, world["student"], world["future"])
+
+    assert "Cancel booking" in student_client.get("/student/bookings").get_data(as_text=True)
+    assert "Can be cancelled" in student_client.get("/student/dashboard").get_data(as_text=True)
+
+    update_exam(app, world["exam"], booking_end=datetime(2030, 1, 10, 6, 0))
+    html = student_client.get("/student/bookings").get_data(as_text=True)
+    assert "Cancel booking" not in html
+    assert "Cannot cancel now" in html
+
+
+def test_other_students_booking_returns_404(app, student_client, world, create_user):
+    other = create_user("other.student@example.com")
+    booking_id = add_booking(app, other, world["future"])
+
+    assert cancel(student_client, booking_id).status_code == 404
+    assert get_booking(app, booking_id).status == "booked"
+
+
+def test_unknown_booking_returns_404(student_client):
+    assert cancel(student_client, 99999).status_code == 404
+
+
+def test_logged_out_cancellation_is_redirected(app, client, world):
+    booking_id = add_booking(app, world["student"], world["future"])
+
+    response = client.post(f"/student/bookings/{booking_id}/cancel", data={"csrf_token": csrf_token(client)})
+
+    assert response.headers["Location"].startswith("/login")
+    assert get_booking(app, booking_id).status == "booked"
+
+
+@pytest.mark.parametrize("role", ["admin", "examiner"])
+def test_other_roles_cannot_cancel_bookings(app, client, users, world, role):
+    booking_id = add_booking(app, world["student"], world["future"])
+    login(client, users[role])
+
+    assert cancel(client, booking_id, token=csrf_token(client, f"/{role}/dashboard")).status_code == 403
+    assert get_booking(app, booking_id).status == "booked"
+
+
+def test_deactivated_student_cannot_cancel(app, student_client, world):
+    booking_id = add_booking(app, world["student"], world["future"])
+    token = csrf_token(student_client, "/student/dashboard")
+    with app.app_context():
+        db.session.get(User, world["student"]).is_active = False
+        db.session.commit()
+
+    response = cancel(student_client, booking_id, token=token)
+
+    assert response.headers["Location"].startswith("/login")
+    assert get_booking(app, booking_id).status == "booked"
+
+
+@pytest.mark.parametrize("token", [None, "invalid-token"])
+def test_cancellation_requires_valid_csrf_token(app, student_client, world, token):
+    booking_id = add_booking(app, world["student"], world["future"])
+
+    assert cancel(student_client, booking_id, token=token).status_code == 400
+    assert get_booking(app, booking_id).status == "booked"
+
+
+def test_get_cannot_cancel(app, student_client, world):
+    booking_id = add_booking(app, world["student"], world["future"])
+
+    assert student_client.get(f"/student/bookings/{booking_id}/cancel").status_code == 405
+    assert get_booking(app, booking_id).status == "booked"
