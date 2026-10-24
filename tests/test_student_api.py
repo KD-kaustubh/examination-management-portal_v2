@@ -191,3 +191,13 @@ def test_marks_hidden_in_export_until_published(app, client, examiner_h, student
     assert ",,100.0,Completed" in row  # marks column empty, max marks 100
     with app.app_context():
         assert db.session.get(Booking, booking_id).status == "completed"
+
+
+def test_dashboard_lists_available_slots(client, student_h, setup_exam, book):
+    booked = setup_exam(slots=[("examiner", 3, "10:00", 2)])
+    open_exam = setup_exam(slots=[("examiner", 4, "10:00", 2), ("examiner2", 4, "12:00", 1)])
+    book(booked["slots"][0])
+    book(open_exam["slots"][1], student_key="student2")  # now full
+    slots = client.get("/api/student/dashboard", headers=student_h).get_json()["available_slots"]
+    assert [s["id"] for s in slots] == [open_exam["slots"][0]]
+    assert slots[0]["exam_name"] == "Viva"

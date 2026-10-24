@@ -153,21 +153,23 @@ def dashboard():
     available = with_my_booking(catalog({"bookable": "1"}))
     results = published_results_query(current_user.id).order_by(Evaluation.published_at.desc()).limit(5).all()
     open_exams = [e for e in available if not e["my_booking"]]
-    open_slots = sum(
-        1
+    open_slots = [
+        slot
         for exam in open_exams
         for slot in schedule(db.session.get(Examination, exam["id"]))
         if slot["available_seats"] > 0
-    )
+    ]
+    open_slots.sort(key=lambda s: (s["exam_date"], s["start_time"]))
     return jsonify(
         counts={
             "available_exams": len(open_exams),
-            "available_slots": open_slots,
+            "available_slots": len(open_slots),
             "upcoming": len(upcoming),
             "completed": sum(1 for b in history if b.status == "completed"),
             "results": published_results_query(current_user.id).count(),
         },
         available_exams=open_exams[:6],
+        available_slots=open_slots[:8],
         upcoming=[student_booking_json(b) for b in upcoming],
         results=[result_json(r) for r in results],
     )

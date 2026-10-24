@@ -117,6 +117,15 @@ export const StudentDashboard = {
           </div>
         </div>
         <div class="col-lg-5">
+          <div class="card mb-3"><div class="card-header bg-white fw-semibold">Available slots</div>
+            <div class="list-group list-group-flush">
+              <router-link v-for="s in data.available_slots" :key="s.id" :to="'/student/examinations/' + s.examination_id" class="list-group-item list-group-item-action">
+                <div class="d-flex justify-content-between"><span>{{ $f.fmtSlot(s) }}</span><span class="small text-success">{{ s.available_seats }} seat(s) left</span></div>
+                <div class="small text-secondary">{{ s.exam_name }} · {{ s.examiner.name }}</div>
+              </router-link>
+              <div v-if="!data.available_slots.length" class="list-group-item text-secondary">No free slots right now.</div>
+            </div>
+          </div>
           <div class="card"><div class="card-header bg-white fw-semibold d-flex justify-content-between">Latest results
             <router-link to="/student/results" class="small">All results</router-link></div>
             <div class="list-group list-group-flush">
