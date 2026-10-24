@@ -111,7 +111,7 @@ export const RegisterView = {
       <form-field v-model="form.password" label="Password" name="password" type="password" :errors="errors" required
                   help="8 to 128 characters." :attrs="{ minlength: 8, maxlength: 128, autocomplete: 'new-password' }"></form-field>
       <form-field v-model="form.confirm_password" label="Confirm password" name="confirm_password" type="password"
-                  :errors="errors" required :attrs="{ minlength: 8, maxlength: 128, autocomplete: 'new-password' }"></form-field>
+                  :errors="errors" required :toggle="false" :attrs="{ minlength: 8, maxlength: 128, autocomplete: 'new-password' }"></form-field>
       <button class="btn btn-primary w-100" :disabled="busy">{{ busy ? 'Creating account…' : 'Register' }}</button>
     </form>
     <p class="small text-center mt-3 mb-0">Already registered? <router-link to="/login">Log in</router-link></p>

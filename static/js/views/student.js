@@ -1,7 +1,7 @@
 // Student: dashboard (with CSV export), browse/search examinations, book slots,
 // bookings and history, results with examiner feedback.
 import { api, qs } from "../api.js";
-import { EXAM_TYPES } from "../format.js";
+import { EXAM_TYPES, liveSearch } from "../format.js";
 import { notify } from "../store.js";
 
 const EXPORT_KEY = "emp.exportJob";
@@ -144,6 +144,7 @@ export const StudentDashboard = {
 };
 
 export const StudentExams = {
+  mixins: [liveSearch("exams", (vm) => vm.filters.q, (e) => [e.name, e.course.code, e.course.name, e.exam_type_label, e.status_label])],
   data: () => ({ exams: null, courses: [], error: null, filters: { q: "", course_id: "", exam_type: "", status: "", bookable: "" }, EXAM_TYPES }),
   async created() {
     Object.assign(this.filters, this.$route.query);
@@ -184,9 +185,9 @@ export const StudentExams = {
     </form>
     <error-alert :error="error"></error-alert>
     <loading-block v-if="!exams && !error"></loading-block>
-    <empty-state v-else-if="exams && !exams.length" text="No examinations match your search."></empty-state>
+    <empty-state v-else-if="exams && !shown.length" text="No examinations match your search."></empty-state>
     <div v-else-if="exams" class="row g-3">
-      <div v-for="e in exams" :key="e.id" class="col-md-6 col-xl-4">
+      <div v-for="e in shown" :key="e.id" class="col-md-6 col-xl-4">
         <div class="card h-100">
           <div class="card-body">
             <div class="d-flex justify-content-between align-items-start gap-2 mb-1">

@@ -1,7 +1,7 @@
 // Admin: examinations list, create/edit form, and the examination workspace
 // (timeline status, rubric, examiner assignment, slots and results).
 import { api, qs } from "../../api.js";
-import { EXAM_STATUSES, EXAM_TYPES } from "../../format.js";
+import { EXAM_STATUSES, EXAM_TYPES, liveSearch } from "../../format.js";
 import { notify } from "../../store.js";
 
 const WINDOW_FIELDS = ["slot_creation_start", "slot_creation_end", "booking_start", "booking_end"];
@@ -14,6 +14,7 @@ function blankExam() {
 }
 
 export const AdminExaminations = {
+  mixins: [liveSearch("exams", (vm) => vm.filters.q, (e) => [e.name, e.course.code, e.course.name, e.exam_type_label, e.status_label])],
   data: () => ({
     exams: [], courses: [], loading: true, error: null,
     filters: { q: "", status: "", exam_type: "", course_id: "" },
@@ -65,14 +66,14 @@ export const AdminExaminations = {
     </form>
     <error-alert :error="error"></error-alert>
     <loading-block v-if="loading"></loading-block>
-    <empty-state v-else-if="!exams.length" text="No examinations match."></empty-state>
+    <empty-state v-else-if="!shown.length" text="No examinations match."></empty-state>
     <div v-else class="table-responsive bg-white border rounded">
       <table class="table table-hover align-middle mb-0">
         <thead class="table-light"><tr>
           <th>Examination</th><th>Type</th><th class="d-none d-lg-table-cell">Slot creation</th>
           <th class="d-none d-lg-table-cell">Booking</th><th>Rubric</th><th>Slots</th><th>Status</th></tr></thead>
         <tbody>
-          <tr v-for="e in exams" :key="e.id" class="cursor-pointer" @click="$router.push('/admin/examinations/' + e.id)">
+          <tr v-for="e in shown" :key="e.id" class="cursor-pointer" @click="$router.push('/admin/examinations/' + e.id)">
             <td><router-link :to="'/admin/examinations/' + e.id" class="fw-semibold">{{ e.name }}</router-link>
               <div class="small text-secondary">{{ e.course.code }} · {{ e.duration_minutes }} min · {{ e.maximum_marks }} marks</div></td>
             <td>{{ e.exam_type_label }}</td>

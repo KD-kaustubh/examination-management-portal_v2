@@ -82,6 +82,26 @@ export const EXAM_STATUSES = [
   { value: "completed", label: "Completed" },
 ];
 
+// True when every typed word appears somewhere in the text.
+export function matchesAll(text, query) {
+  const words = (query || "").toLowerCase().split(/\s+/).filter(Boolean);
+  const haystack = text.toLowerCase();
+  return words.every((word) => haystack.includes(word));
+}
+
+// Mixin: `shown` is the loaded list filtered as the user types; Enter still
+// runs the full server search.
+export function liveSearch(listName, query, text) {
+  return {
+    computed: {
+      shown() {
+        const q = query(this);
+        return (this[listName] || []).filter((row) => matchesAll(text(row).filter(Boolean).join(" "), q));
+      },
+    },
+  };
+}
+
 // HTML pattern attribute (valid in both "u" and "v" regex modes).
 export const PHONE_PATTERN = String.raw`(\d[ \-]?){9}\d`;
 

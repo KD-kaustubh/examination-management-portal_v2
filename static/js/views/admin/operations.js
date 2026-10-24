@@ -1,9 +1,11 @@
 // Admin: all slots (reschedule, reassign examiner), all bookings (reschedule,
 // cancel) and examination results (progress, publish).
 import { api, qs } from "../../api.js";
+import { liveSearch } from "../../format.js";
 import { notify } from "../../store.js";
 
 export const AdminSlots = {
+  mixins: [liveSearch("slots", (vm) => vm.filters.q, (s) => [s.exam_name, s.course_code, s.examiner.name, s.exam_date, s.start_time, s.status])],
   data: () => ({
     slots: [], exams: [], examiners: [], loading: true, error: null,
     filters: { exam_id: "", examiner_id: "", status: "", date: "", q: "" },
@@ -95,12 +97,12 @@ export const AdminSlots = {
     </form>
     <error-alert :error="error"></error-alert>
     <loading-block v-if="loading"></loading-block>
-    <empty-state v-else-if="!slots.length" text="No slots match."></empty-state>
+    <empty-state v-else-if="!shown.length" text="No slots match."></empty-state>
     <div v-else class="table-responsive bg-white border rounded">
       <table class="table table-hover align-middle mb-0">
         <thead class="table-light"><tr><th>Date &amp; time</th><th>Examination</th><th>Examiner</th><th>Seats</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
         <tbody>
-          <tr v-for="s in slots" :key="s.id">
+          <tr v-for="s in shown" :key="s.id">
             <td class="text-nowrap">{{ $f.fmtSlot(s) }}</td>
             <td>{{ s.exam_name }}<div class="small text-secondary">{{ s.course_code }}</div></td>
             <td>{{ s.examiner.name }}</td>
@@ -157,6 +159,7 @@ export const AdminSlots = {
 };
 
 export const AdminBookings = {
+  mixins: [liveSearch("bookings", (vm) => vm.filters.q, (b) => [b.student.name, b.student.email, b.exam.name, b.exam.course_code, b.slot.examiner.name, b.status])],
   data: () => ({
     bookings: [], exams: [], loading: true, error: null,
     filters: { q: "", status: "", exam_id: "", slot_id: "" },
@@ -235,12 +238,12 @@ export const AdminBookings = {
     </div>
     <error-alert :error="error"></error-alert>
     <loading-block v-if="loading"></loading-block>
-    <empty-state v-else-if="!bookings.length" text="No bookings match."></empty-state>
+    <empty-state v-else-if="!shown.length" text="No bookings match."></empty-state>
     <div v-else class="table-responsive bg-white border rounded">
       <table class="table table-hover align-middle mb-0">
         <thead class="table-light"><tr><th>S.No</th><th>Student</th><th>Examination</th><th>Slot</th><th>Examiner</th><th>Evaluation</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
         <tbody>
-          <tr v-for="(b, i) in bookings" :key="b.id">
+          <tr v-for="(b, i) in shown" :key="b.id">
             <td class="text-secondary">{{ i + 1 }}</td>
             <td><router-link :to="'/admin/students/' + b.student.id">{{ b.student.name }}</router-link><div class="small text-secondary">{{ b.student.email }}</div></td>
             <td>{{ b.exam.name }}<div class="small text-secondary">{{ b.exam.course_code }}</div></td>

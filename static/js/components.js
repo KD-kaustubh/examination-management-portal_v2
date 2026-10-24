@@ -196,9 +196,15 @@ export const FormField = {
     placeholder: String,
     rows: { type: Number, default: 3 },
     attrs: { type: Object, default: () => ({}) },
+    // Password fields get a show/hide button unless this is false (confirm fields).
+    toggle: { type: Boolean, default: true },
   },
   emits: ["update:modelValue"],
+  data: () => ({ revealed: false }),
   computed: {
+    inputType() {
+      return this.type === "password" && this.revealed ? "text" : this.type;
+    },
     id() {
       return `f-${this.name}`;
     },
@@ -223,6 +229,12 @@ export const FormField = {
     </select>
     <textarea v-else-if="type === 'textarea'" :id="id" class="form-control" :class="{ 'is-invalid': error }" :rows="rows"
               :value="modelValue ?? ''" :required="required" :placeholder="placeholder" v-bind="attrs" @input="update"></textarea>
+    <div v-else-if="type === 'password' && toggle" class="input-group">
+      <input :id="id" :type="inputType" class="form-control" :class="{ 'is-invalid': error }" :value="modelValue ?? ''"
+             :required="required" :placeholder="placeholder" v-bind="attrs" @input="update">
+      <button type="button" class="btn btn-outline-secondary" :aria-label="revealed ? 'Hide password' : 'Show password'"
+              :aria-pressed="revealed" @click="revealed = !revealed">{{ revealed ? 'Hide' : 'Show' }}</button>
+    </div>
     <input v-else :id="id" :type="type" class="form-control" :class="{ 'is-invalid': error }" :value="modelValue ?? ''"
            :required="required" :placeholder="placeholder" v-bind="attrs" @input="update">
     <div v-if="error" class="invalid-feedback d-block">{{ error }}</div>

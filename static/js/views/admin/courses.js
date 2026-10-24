@@ -1,10 +1,12 @@
 // Admin: course catalogue.
 import { api, qs } from "../../api.js";
+import { liveSearch } from "../../format.js";
 import { notify } from "../../store.js";
 
 const blank = () => ({ code: "", name: "", description: "", status: "active" });
 
 export const AdminCourses = {
+  mixins: [liveSearch("courses", (vm) => vm.q, (c) => [c.code, c.name, c.description, c.status])],
   data: () => ({
     courses: [], loading: true, error: null, q: "", status: "",
     editing: null, form: blank(), errors: {}, formError: null, saving: false,
@@ -82,12 +84,12 @@ export const AdminCourses = {
     </form>
     <error-alert :error="error"></error-alert>
     <loading-block v-if="loading"></loading-block>
-    <empty-state v-else-if="!courses.length" text="No courses yet. Add your first course."></empty-state>
+    <empty-state v-else-if="!shown.length" text="No courses yet. Add your first course."></empty-state>
     <div v-else class="table-responsive bg-white border rounded">
       <table class="table table-hover align-middle mb-0">
         <thead class="table-light"><tr><th>Code</th><th>Name</th><th class="d-none d-md-table-cell">Description</th><th>Exams</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
         <tbody>
-          <tr v-for="c in courses" :key="c.id">
+          <tr v-for="c in shown" :key="c.id">
             <td class="fw-semibold">{{ c.code }}</td>
             <td>{{ c.name }}</td>
             <td class="d-none d-md-table-cell small text-secondary text-truncate" style="max-width: 280px">{{ c.description || '—' }}</td>

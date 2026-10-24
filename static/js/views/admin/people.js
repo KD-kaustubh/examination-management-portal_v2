@@ -1,5 +1,6 @@
 // Admin: examiners (created only by the Admin) and students.
 import { api, qs } from "../../api.js";
+import { liveSearch } from "../../format.js";
 import { notify } from "../../store.js";
 
 const blankExaminer = () => ({ name: "", email: "", phone: "", department: "", designation: "", password: "", confirm_password: "" });
@@ -16,6 +17,7 @@ async function toggleActive(kind, person, reload) {
 }
 
 export const AdminExaminers = {
+  mixins: [liveSearch("examiners", (vm) => vm.q, (e) => [e.name, e.email, e.department, e.designation, e.proctor_id, e.phone])],
   data: () => ({
     examiners: [], loading: true, error: null, q: "", active: "",
     editing: null, form: blankExaminer(), errors: {}, formError: null, saving: false,
@@ -80,12 +82,12 @@ export const AdminExaminers = {
     </form>
     <error-alert :error="error"></error-alert>
     <loading-block v-if="loading"></loading-block>
-    <empty-state v-else-if="!examiners.length" text="No examiners found."></empty-state>
+    <empty-state v-else-if="!shown.length" text="No examiners found."></empty-state>
     <div v-else class="table-responsive bg-white border rounded">
       <table class="table table-hover align-middle mb-0">
         <thead class="table-light"><tr><th>Examiner</th><th class="d-none d-md-table-cell">Department</th><th>Exams</th><th>Slots</th><th>Booked</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
         <tbody>
-          <tr v-for="e in examiners" :key="e.id">
+          <tr v-for="e in shown" :key="e.id">
             <td><router-link :to="'/admin/examiners/' + e.id" class="fw-semibold">{{ e.name }}</router-link>
               <span class="badge text-bg-light border ms-1">{{ e.proctor_id }}</span><div class="small text-secondary">{{ e.email }}</div></td>
             <td class="d-none d-md-table-cell">{{ e.department || '—' }}<div class="small text-secondary">{{ e.designation }}</div></td>
@@ -179,6 +181,7 @@ export const AdminExaminerDetail = {
 };
 
 export const AdminStudents = {
+  mixins: [liveSearch("students", (vm) => vm.q, (s) => [s.name, s.email, s.department, s.phone])],
   data: () => ({ students: [], loading: true, error: null, q: "", active: "" }),
   created() {
     this.load();
@@ -210,12 +213,12 @@ export const AdminStudents = {
     </form>
     <error-alert :error="error"></error-alert>
     <loading-block v-if="loading"></loading-block>
-    <empty-state v-else-if="!students.length" text="No students found."></empty-state>
+    <empty-state v-else-if="!shown.length" text="No students found."></empty-state>
     <div v-else class="table-responsive bg-white border rounded">
       <table class="table table-hover align-middle mb-0">
         <thead class="table-light"><tr><th>S.No</th><th>Student</th><th class="d-none d-md-table-cell">Programme</th><th>Bookings</th><th class="d-none d-md-table-cell">Registered</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
         <tbody>
-          <tr v-for="(s, i) in students" :key="s.id">
+          <tr v-for="(s, i) in shown" :key="s.id">
             <td class="text-secondary">{{ i + 1 }}</td>
             <td><router-link :to="'/admin/students/' + s.id" class="fw-semibold">{{ s.name }}</router-link><div class="small text-secondary">{{ s.email }}</div></td>
             <td class="d-none d-md-table-cell">{{ s.department || '—' }}</td>
