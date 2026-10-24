@@ -26,6 +26,12 @@ export function fmtMarks(value) {
   return Number.isInteger(value) ? String(value) : value.toFixed(2).replace(/\.?0+$/, "");
 }
 
+// Students get only the proctor ID; staff views get the name.
+export function examinerLabel(examiner) {
+  if (!examiner) return "—";
+  return examiner.name || (examiner.proctor_id ? `Proctor ${examiner.proctor_id}` : "—");
+}
+
 export function titleCase(value) {
   if (!value) return "";
   return value.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
@@ -79,4 +85,4 @@ export const EXAM_STATUSES = [
 // HTML pattern attribute (valid in both "u" and "v" regex modes).
 export const PHONE_PATTERN = String.raw`(\d[ \-]?){9}\d`;
 
-export const formatters = { fmtDate, fmtDateTime, fmtSlot, fmtMarks, titleCase, badgeClass, TZ, PHONE_PATTERN };
+export const formatters = { fmtDate, fmtDateTime, fmtSlot, fmtMarks, titleCase, examinerLabel, badgeClass, TZ, PHONE_PATTERN };

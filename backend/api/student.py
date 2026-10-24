@@ -99,7 +99,7 @@ def schedule(exam):
             .order_by(ExaminationSlot.exam_date, ExaminationSlot.start_time)
             .all()
         )
-        return [slot_json(s) for s in slots if not slot_has_started(s)]
+        return [slot_json(s, student_view=True) for s in slots if not slot_has_started(s)]
 
     return cached(schedule_key(exam.id), build, ttl=CATALOG_TTL)
 
@@ -132,7 +132,7 @@ def my_bookings():
 
 
 def student_booking_json(booking):
-    data = booking_json(booking)
+    data = booking_json(booking, student_view=True)
     data["cancel_block_reason"] = booking_rules.cancellation_block_reason(booking)
     data["can_cancel"] = data["cancel_block_reason"] is None
     return data
@@ -140,9 +140,9 @@ def student_booking_json(booking):
 
 def result_json(evaluation, scores=False):
     booking = evaluation.booking
-    data = evaluation_json(evaluation, scores=scores)
-    data["exam"] = booking_json(booking)["exam"]
-    data["slot"] = slot_json(booking.slot)
+    data = evaluation_json(evaluation, scores=scores, student_view=True)
+    data["exam"] = booking_json(booking, student_view=True)["exam"]
+    data["slot"] = slot_json(booking.slot, student_view=True)
     data["percentage"] = round(evaluation.total_marks / booking.examination.maximum_marks * 100, 1)
     return data
 

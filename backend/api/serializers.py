@@ -31,12 +31,22 @@ def user_json(user):
         "department": user.department,
         "phone": user.phone,
         "designation": user.designation,
+        "proctor_id": user.proctor_id,
         "created_at": iso_local(user.created_at),
     }
 
 
 def user_brief(user):
-    return {"id": user.id, "name": user.name, "email": user.email} if user is not None else None
+    if user is None:
+        return None
+    return {"id": user.id, "name": user.name, "email": user.email, "proctor_id": user.proctor_id}
+
+
+def examiner_brief(user, student_view=False):
+    """Students only ever see the examiner's proctor ID, never their name."""
+    if user is None:
+        return None
+    return {"proctor_id": user.proctor_id} if student_view else user_brief(user)
 
 
 def course_json(course):
@@ -105,14 +115,14 @@ def exam_brief(exam):
     }
 
 
-def slot_json(slot, booked=None):
+def slot_json(slot, booked=None, student_view=False):
     booked = slot.active_booking_count() if booked is None else booked
     return {
         "id": slot.id,
         "examination_id": slot.examination_id,
         "exam_name": slot.examination.name,
         "course_code": slot.examination.course.code,
-        "examiner": user_brief(slot.examiner),
+        "examiner": examiner_brief(slot.examiner, student_view),
         "exam_date": iso_date(slot.exam_date),
         "start_time": iso_time(slot.start_time),
         "end_time": iso_time(slot.end_time),
@@ -126,7 +136,7 @@ def slot_json(slot, booked=None):
     }
 
 
-def evaluation_json(evaluation, scores=True):
+def evaluation_json(evaluation, scores=True, student_view=False):
     if evaluation is None:
         return None
     data = {
@@ -136,7 +146,7 @@ def evaluation_json(evaluation, scores=True):
         "total_marks": evaluation.total_marks,
         "remarks": evaluation.remarks,
         "is_absent": evaluation.is_absent,
-        "examiner": user_brief(evaluation.examiner),
+        "examiner": examiner_brief(evaluation.examiner, student_view),
         "evaluated_at": iso_local(evaluation.evaluated_at),
         "published_at": iso_local(evaluation.published_at),
     }
@@ -155,7 +165,7 @@ def evaluation_json(evaluation, scores=True):
     return data
 
 
-def booking_json(booking, evaluation=False):
+def booking_json(booking, evaluation=False, student_view=False):
     slot = booking.slot
     data = {
         "id": booking.id,
@@ -165,10 +175,10 @@ def booking_json(booking, evaluation=False):
         "rescheduled_at": iso_local(booking.rescheduled_at),
         "student": user_brief(booking.student),
         "exam": exam_brief(slot.examination),
-        "slot": slot_json(slot),
+        "slot": slot_json(slot, student_view=student_view),
         "evaluation_status": booking.evaluation.status if booking.evaluation else "not_started",
         "is_active": booking.status != BOOKING_CANCELLED,
     }
     if evaluation:
-        data["evaluation"] = evaluation_json(booking.evaluation)
+        data["evaluation"] = evaluation_json(booking.evaluation, student_view=student_view)
     return data

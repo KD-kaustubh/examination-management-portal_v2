@@ -76,7 +76,7 @@ export const AppNavbar = {
         </form>
         <div class="dropdown">
           <button class="btn btn-sm btn-outline-light dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
-            {{ auth.user?.name }} <span class="badge text-bg-light ms-1 text-capitalize">{{ auth.user?.role }}</span>
+            {{ auth.user?.name }} <span class="badge text-bg-light ms-1 text-capitalize">{{ auth.user?.proctor_id || auth.user?.role }}</span>
           </button>
           <ul class="dropdown-menu dropdown-menu-end">
             <li><router-link class="dropdown-item" to="/profile">My profile</router-link></li>

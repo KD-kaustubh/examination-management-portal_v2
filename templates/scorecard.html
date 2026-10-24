@@ -32,7 +32,7 @@
       </div>
       <div class="col-sm-6">
         <div class="small text-secondary">Examiner</div>
-        <div>{{ result.examiner.name if result.examiner else result.slot.examiner.name }}</div>
+        <div>Proctor {{ (result.examiner or result.slot.examiner).proctor_id }}</div>
       </div>
     </div>
     <table class="table table-bordered align-middle">

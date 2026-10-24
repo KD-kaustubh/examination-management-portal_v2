@@ -8,6 +8,7 @@ which runs before every ORM flush. Bulk ``update()``/``insert()`` and raw
 SQL skip it; only the database constraints apply there.
 """
 
+import random
 from datetime import datetime, timezone
 
 from flask_sqlalchemy import SQLAlchemy
@@ -76,9 +77,23 @@ ACTIVE_BOOKING_SQL = f"status != '{BOOKING_CANCELLED}'"
 EVALUATION_STATUSES = ("draft", "submitted", "published")
 
 
+def new_proctor_id(session):
+    with session.no_autoflush:
+        taken = {row[0] for row in session.query(User.proctor_id).filter(User.proctor_id.isnot(None))}
+    taken |= {obj.proctor_id for obj in session.new if isinstance(obj, User) and obj.proctor_id}
+    free = [f"P{n}" for n in range(100, 1000) if f"P{n}" not in taken]
+    if not free:
+        raise ValueError("All proctor IDs are in use.")
+    return random.choice(free)
+
+
 class User(db.Model):
     __tablename__ = "users"
-    __table_args__ = (CheckConstraint(_in("role", ROLES), name="ck_users_role"),)
+    __table_args__ = (
+        CheckConstraint(_in("role", ROLES), name="ck_users_role"),
+        # Only examiners carry a proctor ID.
+        CheckConstraint(f"proctor_id IS NULL OR role = '{ROLE_EXAMINER}'", name="ck_users_proctor_id"),
+    )
 
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(120), nullable=False)
@@ -90,6 +105,9 @@ class User(db.Model):
     department = db.Column(db.String(120))
     phone = db.Column(db.String(10), unique=True)
     designation = db.Column(db.String(120))
+    # "P" + 3 digits, shown to students instead of the examiner's name. Kept for
+    # life (even if deactivated) and, since users are never deleted, never reused.
+    proctor_id = db.Column(db.String(4), unique=True)
     created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
 
     examiner_assignments = db.relationship("ExaminerAssignment", back_populates="examiner")
@@ -114,6 +132,10 @@ class User(db.Model):
         if value not in ROLES:
             raise ValueError(f"Invalid role: {value!r}")
         return value
+
+    def validate_integrity(self, session):
+        if self.role == ROLE_EXAMINER and self.proctor_id is None:
+            self.proctor_id = new_proctor_id(session)
 
     def set_password(self, password):
         if not password:

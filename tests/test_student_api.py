@@ -168,7 +168,7 @@ def test_export_history_csv(app, client, student_h, setup_exam, book, outbox):
     download = client.get(f"/api/student/exports/{job['id']}/download", headers=student_h)
     lines = download.get_data(as_text=True).strip().splitlines()
     assert lines[0].startswith("Student ID,Student Name,Examination Name")
-    assert "Viva" in lines[1] and "Exa Miner" in lines[1] and lines[1].endswith("Booked")
+    assert "Viva" in lines[1] and "Proctor P" in lines[1] and "Exa Miner" not in lines[1] and lines[1].endswith("Booked")
 
     alert = next(m for m in outbox if m["Subject"] == "Your examination history export is ready")
     assert any(part.get_filename() == "examination_history.csv" for part in alert.iter_attachments())
@@ -201,3 +201,36 @@ def test_dashboard_lists_available_slots(client, student_h, setup_exam, book):
     slots = client.get("/api/student/dashboard", headers=student_h).get_json()["available_slots"]
     assert [s["id"] for s in slots] == [open_exam["slots"][0]]
     assert slots[0]["exam_name"] == "Viva"
+
+
+def test_students_see_proctor_ids_not_examiner_names(app, client, student_h, admin_h, setup_exam, book, outbox):
+    from backend.models import User
+
+    with app.app_context():
+        proctor_id = User.query.filter_by(email="examiner@example.com").one().proctor_id
+    assert proctor_id[0] == "P" and len(proctor_id) == 4 and proctor_id[1:].isdigit()
+
+    ids = setup_exam(slots=[("examiner", 3, "10:00", 2)])
+    detail = client.get(f"/api/student/examinations/{ids['exam']}", headers=student_h)
+    booking = client.post(f"/api/student/slots/{ids['slots'][0]}/book", headers=student_h)
+    bookings = client.get("/api/student/bookings", headers=student_h)
+    for response in (detail, booking, bookings):
+        text = response.get_data(as_text=True)
+        assert "Exa Miner" not in text and "examiner@example.com" not in text
+        assert proctor_id in text
+    assert detail.get_json()["slots"][0]["examiner"] == {"proctor_id": proctor_id}
+    confirmation = outbox[-1].get_body(("html",)).get_content()
+    assert f"Proctor {proctor_id}" in confirmation and "Exa Miner" not in confirmation
+    # Staff still see names.
+    admin_view = client.get("/api/admin/bookings", headers=admin_h).get_json()["bookings"][0]
+    assert admin_view["slot"]["examiner"]["name"] == "Exa Miner"
+
+
+def test_proctor_ids_only_for_examiners(app, users):
+    from backend.models import User
+
+    with app.app_context():
+        ids = {u.role: u.proctor_id for u in User.query.all()}
+        examiner_ids = [u.proctor_id for u in User.query.filter_by(role="examiner")]
+    assert ids["admin"] is None and ids["student"] is None
+    assert len(set(examiner_ids)) == len(examiner_ids) == 2

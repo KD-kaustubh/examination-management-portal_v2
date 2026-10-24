@@ -100,7 +100,7 @@ export const StudentDashboard = {
             <ul class="list-group list-group-flush">
               <li v-for="b in data.upcoming" :key="b.id" class="list-group-item">
                 <div class="d-flex justify-content-between flex-wrap gap-1"><span class="fw-semibold">{{ b.exam.name }}</span><status-badge :status="b.status"></status-badge></div>
-                <div class="small">{{ $f.fmtSlot(b.slot) }} {{ $f.TZ }} · {{ b.slot.examiner.name }}</div>
+                <div class="small">{{ $f.fmtSlot(b.slot) }} {{ $f.TZ }} · {{ $f.examinerLabel(b.slot.examiner) }}</div>
                 <a v-if="b.slot.meeting_link" class="small" :href="b.slot.meeting_link" target="_blank" rel="noopener">Meeting link</a>
               </li>
               <li v-if="!data.upcoming.length" class="list-group-item text-secondary">No upcoming examinations. <router-link to="/student/examinations">Book a slot</router-link></li>
@@ -121,7 +121,7 @@ export const StudentDashboard = {
             <div class="list-group list-group-flush">
               <router-link v-for="s in data.available_slots" :key="s.id" :to="'/student/examinations/' + s.examination_id" class="list-group-item list-group-item-action">
                 <div class="d-flex justify-content-between"><span>{{ $f.fmtSlot(s) }}</span><span class="small text-success">{{ s.available_seats }} seat(s) left</span></div>
-                <div class="small text-secondary">{{ s.exam_name }} · {{ s.examiner.name }}</div>
+                <div class="small text-secondary">{{ s.exam_name }} · {{ $f.examinerLabel(s.examiner) }}</div>
               </router-link>
               <div v-if="!data.available_slots.length" class="list-group-item text-secondary">No free slots right now.</div>
             </div>
@@ -222,7 +222,7 @@ export const StudentExamSlots = {
       }
     },
     async book(slot) {
-      if (!confirm(`Book ${this.$f.fmtSlot(slot)} with ${slot.examiner.name}?`)) return;
+      if (!confirm(`Book ${this.$f.fmtSlot(slot)} with ${this.$f.examinerLabel(slot.examiner)}?`)) return;
       this.busy = slot.id;
       try {
         notify((await api.post(`/student/slots/${slot.id}/book`)).message);
@@ -261,7 +261,7 @@ export const StudentExamSlots = {
           <div v-if="data.my_booking" class="card border-success"><div class="card-body">
             <div class="fw-semibold text-success mb-1">Your booking</div>
             <div>{{ $f.fmtSlot(data.my_booking.slot) }} {{ $f.TZ }}</div>
-            <div class="small">Examiner: {{ data.my_booking.slot.examiner.name }}</div>
+            <div class="small">Examiner: {{ $f.examinerLabel(data.my_booking.slot.examiner) }}</div>
             <div class="small mb-2">Status: <status-badge :status="data.my_booking.status"></status-badge></div>
             <button v-if="data.my_booking.can_cancel" class="btn btn-sm btn-outline-danger" @click="cancel">Cancel booking</button>
             <div v-else class="small text-secondary">{{ data.my_booking.cancel_block_reason }}</div>
@@ -274,7 +274,7 @@ export const StudentExamSlots = {
             <div v-for="s in data.slots" :key="s.id" class="list-group-item d-flex flex-wrap align-items-center gap-2">
               <div class="flex-grow-1">
                 <div class="fw-semibold">{{ $f.fmtSlot(s) }} <span class="small text-secondary">{{ $f.TZ }}</span></div>
-                <div class="small text-secondary">{{ s.examiner.name }} · {{ s.available_seats }} of {{ s.capacity }} seat(s) left</div>
+                <div class="small text-secondary">{{ $f.examinerLabel(s.examiner) }} · {{ s.available_seats }} of {{ s.capacity }} seat(s) left</div>
               </div>
               <status-badge :status="s.status"></status-badge>
               <button class="btn btn-sm btn-primary" :disabled="Boolean(data.my_booking) || s.status === 'full' || busy === s.id" @click="book(s)">
@@ -325,7 +325,7 @@ export const StudentBookings = {
             <div class="d-flex justify-content-between"><span class="fw-semibold">{{ b.exam.name }}</span><status-badge :status="b.status"></status-badge></div>
             <div class="small text-secondary">{{ b.exam.course_code }} · {{ b.exam.exam_type_label }} · Booking #{{ b.id }}</div>
             <div class="mt-2">{{ $f.fmtSlot(b.slot) }} {{ $f.TZ }}</div>
-            <div class="small">Examiner: {{ b.slot.examiner.name }}</div>
+            <div class="small">Examiner: {{ $f.examinerLabel(b.slot.examiner) }}</div>
             <a v-if="b.slot.meeting_link" class="small" :href="b.slot.meeting_link" target="_blank" rel="noopener">{{ b.slot.meeting_link }}</a>
             <div v-if="b.rescheduled_at" class="small text-info-emphasis">Rescheduled by the Admin on {{ $f.fmtDateTime(b.rescheduled_at) }}</div>
           </div>
@@ -342,7 +342,7 @@ export const StudentBookings = {
           <thead class="table-light"><tr><th>Examination</th><th>Slot</th><th>Examiner</th><th>Booked on</th><th>Evaluation</th><th>Status</th></tr></thead>
           <tbody><tr v-for="b in data.history" :key="b.id">
             <td>{{ b.exam.name }}<div class="small text-secondary">{{ b.exam.course_code }}</div></td>
-            <td class="small text-nowrap">{{ $f.fmtSlot(b.slot) }}</td><td>{{ b.slot.examiner.name }}</td>
+            <td class="small text-nowrap">{{ $f.fmtSlot(b.slot) }}</td><td>{{ $f.examinerLabel(b.slot.examiner) }}</td>
             <td class="small">{{ $f.fmtDateTime(b.booked_at) }}</td>
             <td><status-badge :status="b.evaluation_status === 'published' ? 'published' : (b.status === 'cancelled' ? 'cancelled' : 'pending')"
                               :label="b.evaluation_status === 'published' ? 'Result published' : (b.status === 'cancelled' ? '—' : 'Awaiting result')"></status-badge></td>
@@ -427,7 +427,7 @@ export const StudentResultDetail = {
             <div v-if="result.is_absent" class="badge text-bg-danger mt-1">Marked absent</div>
             <hr>
             <div class="small">{{ $f.fmtSlot(result.slot) }}</div>
-            <div class="small">Examiner: {{ result.examiner?.name || result.slot.examiner.name }}</div>
+            <div class="small">Examiner: {{ $f.examinerLabel(result.examiner || result.slot.examiner) }}</div>
             <div class="small text-secondary">Published {{ $f.fmtDateTime(result.published_at) }}</div>
           </div></div>
         </div>

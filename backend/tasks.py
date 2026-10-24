@@ -72,6 +72,11 @@ def app_url(path=""):
     return current_app.config.get("APP_BASE_URL", "http://127.0.0.1:5000").rstrip("/") + "/#" + path
 
 
+def proctor_label(examiner):
+    """Students see examiners only by their proctor ID."""
+    return f"Proctor {examiner.proctor_id}"
+
+
 def slot_when(slot):
     return f"{slot.exam_date:%a, %d %b %Y}, {slot.start_time:%H:%M}–{slot.end_time:%H:%M} " \
            f"{current_app.config['TIMEZONE_NAME']}"
@@ -119,7 +124,7 @@ def send_daily_reminders():
                 "type": b.examination.exam_type.replace("_", " ").title(),
                 "when": slot_when(b.slot),
                 "day": "Today" if b.slot.exam_date == today else "Tomorrow",
-                "examiner": b.slot.examiner.name,
+                "examiner": proctor_label(b.slot.examiner),
                 "duration": b.examination.duration_minutes,
                 "instructions": b.examination.instructions
                 or "Join on time with your student ID. Keep your project/notes ready if required.",
@@ -266,7 +271,7 @@ def history_rows(student):
         yield [
             student.id, student.name, exam.name, exam.exam_type.replace("_", " ").title(),
             f"{exam.course.code} - {exam.course.name}", slot.exam_date.isoformat(), slot.start_time.strftime("%H:%M"),
-            slot.examiner.name, evaluation.total_marks if published else "", exam.maximum_marks, b.status.capitalize(),
+            proctor_label(slot.examiner), evaluation.total_marks if published else "", exam.maximum_marks, b.status.capitalize(),
         ]
 
 
@@ -338,7 +343,7 @@ def send_result_emails(exam_id):
             student.email, f"Results published: {exam.name}", "Your result is available",
             [f"Hi {student.name}, the results for {exam.name} ({exam.course.code}) have been published."],
             rows=[("Marks", f"{evaluation.total_marks:g} / {exam.maximum_marks:g}"),
-                  ("Examiner", evaluation.examiner.name if evaluation.examiner else "—"),
+                  ("Examiner", proctor_label(evaluation.examiner or evaluation.booking.slot.examiner)),
                   ("Remarks", evaluation.remarks or "—")],
             link=app_url(f"/student/results/{evaluation.id}"),
         )
@@ -363,7 +368,7 @@ def send_booking_email(booking_id, kind):
     notice(
         booking.student.email, f"{subject}: {exam.name}", subject, [f"Hi {booking.student.name}. {intro}"],
         rows=[("Examination", f"{exam.name} ({exam.course.code})"), ("When", slot_when(slot)),
-              ("Examiner", slot.examiner.name), ("Meeting link", slot.meeting_link or "Will be shared by the examiner"),
+              ("Examiner", proctor_label(slot.examiner)), ("Meeting link", slot.meeting_link or "Will be shared by the examiner"),
               ("Booking ID", f"#{booking.id}")],
         link=app_url("/student/bookings"),
     )
@@ -383,7 +388,7 @@ def send_slot_change_emails(slot_id):
             booking.student.email, f"Slot updated: {slot.examination.name}", "Your examination slot has changed",
             [f"Hi {booking.student.name}. The Admin has updated your examination slot. Please note the details below."],
             rows=[("Examination", slot.examination.name), ("When", slot_when(slot)),
-                  ("Examiner", slot.examiner.name), ("Meeting link", slot.meeting_link or "—")],
+                  ("Examiner", proctor_label(slot.examiner)), ("Meeting link", slot.meeting_link or "—")],
             link=app_url("/student/bookings"),
         )
         sent += 1

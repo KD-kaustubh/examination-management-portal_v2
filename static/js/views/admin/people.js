@@ -86,7 +86,8 @@ export const AdminExaminers = {
         <thead class="table-light"><tr><th>Examiner</th><th class="d-none d-md-table-cell">Department</th><th>Exams</th><th>Slots</th><th>Booked</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
         <tbody>
           <tr v-for="e in examiners" :key="e.id">
-            <td><router-link :to="'/admin/examiners/' + e.id" class="fw-semibold">{{ e.name }}</router-link><div class="small text-secondary">{{ e.email }}</div></td>
+            <td><router-link :to="'/admin/examiners/' + e.id" class="fw-semibold">{{ e.name }}</router-link>
+              <span class="badge text-bg-light border ms-1">{{ e.proctor_id }}</span><div class="small text-secondary">{{ e.email }}</div></td>
             <td class="d-none d-md-table-cell">{{ e.department || '—' }}<div class="small text-secondary">{{ e.designation }}</div></td>
             <td>{{ e.assigned_exams }}</td><td>{{ e.slot_count }}</td><td>{{ e.active_bookings }}</td>
             <td><status-badge :status="e.is_active ? 'active' : 'inactive'" :label="e.is_active ? 'Active' : 'Deactivated'"></status-badge></td>
@@ -146,7 +147,7 @@ export const AdminExaminerDetail = {
     <error-alert :error="error"></error-alert>
     <loading-block v-if="!data && !error"></loading-block>
     <template v-if="data">
-      <page-header :title="data.examiner.name" :subtitle="data.examiner.email + ' · ' + (data.examiner.department || 'No department')" back="/admin/examiners">
+      <page-header :title="data.examiner.name" :subtitle="'Proctor ' + data.examiner.proctor_id + ' · ' + data.examiner.email + ' · ' + (data.examiner.department || 'No department')" back="/admin/examiners">
         <button class="btn btn-sm" :class="data.examiner.is_active ? 'btn-outline-danger' : 'btn-outline-success'" @click="toggle">{{ data.examiner.is_active ? 'Deactivate' : 'Activate' }}</button>
       </page-header>
       <div class="row g-3 mb-3">

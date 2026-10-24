@@ -79,7 +79,7 @@ def test_daily_reminders_sent_once_per_day(app, setup_exam, book, outbox):
     message = outbox[0]
     assert message["To"] == "student@example.com"
     html = message.get_body(("html",)).get_content()
-    for text in ("Viva", "Exa Miner", "Tomorrow", "Bring your ID."):
+    for text in ("Viva", "Proctor P", "Tomorrow", "Bring your ID."):
         assert text in html
 
 
