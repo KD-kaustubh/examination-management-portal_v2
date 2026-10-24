@@ -380,6 +380,7 @@ export const AdminExamDetail = {
           <button class="btn btn-primary btn-sm" :disabled="data.rubric_locked || remainingWeightage <= 0" @click="editCriterion()">Add criterion</button>
         </div>
         <div v-if="data.rubric_locked" class="alert alert-info py-2">The rubric is locked because evaluations have started.</div>
+        <div v-else-if="remainingWeightage <= 0" class="small text-secondary mb-2">Weightage is at 100%. Lower an existing criterion's weightage to add another.</div>
         <empty-state v-if="!data.criteria.length" text="No criteria yet. Weightages must total exactly 100% before examiners can evaluate."></empty-state>
         <div v-else class="table-responsive bg-white border rounded">
           <table class="table align-middle mb-0">

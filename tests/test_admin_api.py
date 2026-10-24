@@ -81,6 +81,12 @@ def test_create_examination_starts_as_draft(client, admin_h):
     assert response.status_code == 201
     exam = response.get_json()["examination"]
     assert exam["status"] == "draft"
+    # A default 100% criterion makes the rubric usable straight away.
+    assert exam["rubric_ready"] is True
+    rubric = client.get(f"/api/admin/examinations/{exam['id']}/rubric", headers=admin_h).get_json()
+    assert [(c["criterion_name"], c["weightage"], c["maximum_marks"]) for c in rubric["criteria"]] == [
+        ("Overall performance", 100, 100)
+    ]
     assert exam["slot_creation_start"] == exam_payload(course_id)["slot_creation_start"]
 
 

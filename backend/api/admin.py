@@ -270,6 +270,7 @@ def delete_course(course_id):
 WINDOW_FIELDS = ("slot_creation_start", "slot_creation_end", "booking_start", "booking_end")
 # Once marking has started, these fields are fixed so existing bookings and
 # evaluation totals stay valid.
+DEFAULT_CRITERION = "Overall performance"
 FIELDS_LOCKED_BY_EVALUATIONS = ("course_id", "duration_minutes", "maximum_marks", "booking_start", "booking_end")
 
 
@@ -328,6 +329,11 @@ def save_examination(exam, values):
         setattr(exam, name, value)
     if exam.id is None:
         exam.status = "draft"
+        # A ready-to-use rubric; the Admin can edit or replace it.
+        exam.rubric_criteria.append(RubricCriterion(
+            criterion_name=DEFAULT_CRITERION, maximum_marks=exam.maximum_marks, weightage=100,
+            description="Default criterion; edit or replace it.",
+        ))
     reason = status_change_block_reason(exam, exam.status)
     if reason:
         db.session.rollback()
