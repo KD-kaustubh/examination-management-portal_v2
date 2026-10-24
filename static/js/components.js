@@ -232,8 +232,15 @@ export const FormField = {
     <div v-else-if="type === 'password' && toggle" class="input-group">
       <input :id="id" :type="inputType" class="form-control" :class="{ 'is-invalid': error }" :value="modelValue ?? ''"
              :required="required" :placeholder="placeholder" v-bind="attrs" @input="update">
-      <button type="button" class="btn btn-outline-secondary" :aria-label="revealed ? 'Hide password' : 'Show password'"
-              :aria-pressed="revealed" @click="revealed = !revealed">{{ revealed ? 'Hide' : 'Show' }}</button>
+      <button type="button" class="btn btn-outline-secondary password-toggle" :aria-label="revealed ? 'Hide password' : 'Show password'"
+              :title="revealed ? 'Hide password' : 'Show password'" :aria-pressed="revealed" @click="revealed = !revealed">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"></path>
+          <circle cx="12" cy="12" r="3"></circle>
+          <line v-if="revealed" x1="3" y1="3" x2="21" y2="21"></line>
+        </svg>
+      </button>
     </div>
     <input v-else :id="id" :type="type" class="form-control" :class="{ 'is-invalid': error }" :value="modelValue ?? ''"
            :required="required" :placeholder="placeholder" v-bind="attrs" @input="update">

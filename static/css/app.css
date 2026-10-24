@@ -26,6 +26,17 @@ a.stat-card:hover {
   box-shadow: 0 0.25rem 0.75rem rgba(0, 0, 0, 0.08);
 }
 
+/* Edge adds its own reveal eye to password inputs; the app's toggle replaces it. */
+input::-ms-reveal,
+input::-ms-clear {
+  display: none;
+}
+
+.password-toggle {
+  display: flex;
+  align-items: center;
+}
+
 .cursor-pointer {
   cursor: pointer;
 }
