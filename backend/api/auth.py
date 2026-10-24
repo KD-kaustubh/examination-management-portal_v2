@@ -27,10 +27,12 @@ def read_profile(payload):
     }
 
 
-def read_new_password(payload, name="password"):
+def read_new_password(payload, name="password", confirm="confirm_password"):
     password = payload.data.get(name) or ""
     if not isinstance(password, str) or not MIN_PASSWORD <= len(password) <= MAX_PASSWORD:
         payload.error(name, f"Use {MIN_PASSWORD}-{MAX_PASSWORD} characters.")
+    if payload.data.get(confirm) != password:
+        payload.error(confirm, "Passwords must match.")
     return password
 
 
@@ -41,8 +43,6 @@ def register():
     fields = read_profile(payload)
     email = payload.email("email")
     password = read_new_password(payload)
-    if payload.data.get("confirm_password") != password:
-        payload.error("confirm_password", "Passwords must match.")
     payload.raise_if_errors()
 
     if User.query.filter_by(email=email).first() is not None:
@@ -92,7 +92,7 @@ def update_me():
     if payload.data.get("new_password"):
         if not current_user.check_password(payload.data.get("current_password") or ""):
             payload.error("current_password", "Your current password is incorrect.")
-        new_password = read_new_password(payload, "new_password")
+        new_password = read_new_password(payload, "new_password", "confirm_new_password")
     payload.raise_if_errors()
 
     for name, value in fields.items():

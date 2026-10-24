@@ -2,7 +2,7 @@
 import { api, qs } from "../../api.js";
 import { notify } from "../../store.js";
 
-const blankExaminer = () => ({ name: "", email: "", phone: "", department: "", designation: "", password: "" });
+const blankExaminer = () => ({ name: "", email: "", phone: "", department: "", designation: "", password: "", confirm_password: "" });
 
 async function toggleActive(kind, person, reload) {
   const active = !person.is_active;
@@ -38,12 +38,16 @@ export const AdminExaminers = {
     open(examiner = null) {
       this.editing = examiner ? examiner.id : "new";
       this.form = examiner
-        ? { ...blankExaminer(), ...Object.fromEntries(Object.keys(blankExaminer()).map((k) => [k, examiner[k] || ""])), password: "" }
+        ? { ...blankExaminer(), ...Object.fromEntries(Object.keys(blankExaminer()).map((k) => [k, examiner[k] || ""])), password: "", confirm_password: "" }
         : blankExaminer();
       this.errors = {};
       this.formError = null;
     },
     async save() {
+      if (this.form.password !== this.form.confirm_password) {
+        this.errors = { confirm_password: "Passwords must match." };
+        return;
+      }
       this.saving = true;
       try {
         const data = this.editing === "new"
@@ -108,6 +112,8 @@ export const AdminExaminers = {
         <form-field v-model="form.password" :label="editing === 'new' ? 'Initial password' : 'Reset password'" name="password" type="password"
                     :errors="errors" :required="editing === 'new'" :help="editing === 'new' ? 'Share it with the examiner; they can change it in their profile.' : 'Leave empty to keep the current password.'"
                     :attrs="{ minlength: 8, maxlength: 128, autocomplete: 'new-password' }"></form-field>
+        <form-field v-if="editing === 'new' || form.password" v-model="form.confirm_password" label="Confirm password" name="confirm_password"
+                    type="password" :errors="errors" required :toggle="false" :attrs="{ minlength: 8, maxlength: 128, autocomplete: 'new-password' }"></form-field>
       </form>
       <template #footer>
         <button class="btn btn-secondary" @click="editing = null">Cancel</button>

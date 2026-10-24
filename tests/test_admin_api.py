@@ -209,7 +209,7 @@ def test_rubric_locked_after_evaluation_starts(app, client, admin_h, setup_exam,
 
 def test_admin_creates_examiner_who_can_log_in(client, admin_h):
     response = client.post("/api/admin/examiners", headers=admin_h, json={
-        "name": "Dr New", "email": "dr.new@example.com", "password": "examiner-pass", "department": "CS",
+        "name": "Dr New", "email": "dr.new@example.com", "password": "examiner-pass", "confirm_password": "examiner-pass", "department": "CS",
     })
     assert response.status_code == 201
     headers = login(client, "dr.new@example.com", "examiner-pass")
@@ -221,7 +221,7 @@ def test_examiner_needs_password_and_unique_email(client, admin_h):
     assert response.status_code == 400
     assert "password" in response.get_json()["errors"]
     response = client.post("/api/admin/examiners", headers=admin_h,
-                           json={"name": "X", "email": "examiner@example.com", "password": "long-enough"})
+                           json={"name": "X", "email": "examiner@example.com", "password": "long-enough", "confirm_password": "long-enough"})
     assert response.status_code == 409
 
 

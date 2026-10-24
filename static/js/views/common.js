@@ -120,7 +120,7 @@ export const RegisterView = {
 
 export const ProfileView = {
   data: () => ({
-    form: { name: "", phone: "", department: "", current_password: "", new_password: "" },
+    form: { name: "", phone: "", department: "", current_password: "", new_password: "", confirm_new_password: "" },
     user: null,
     errors: {},
     error: null,
@@ -137,15 +137,20 @@ export const ProfileView = {
   },
   methods: {
     async submit() {
-      this.busy = true;
       this.errors = {};
       this.error = null;
+      if (this.form.new_password !== this.form.confirm_new_password) {
+        this.errors = { confirm_new_password: "Passwords must match." };
+        return;
+      }
+      this.busy = true;
       try {
         const data = await api.put("/auth/me", this.form);
         auth.updateUser(data.user);
         this.user = data.user;
         this.form.current_password = "";
         this.form.new_password = "";
+        this.form.confirm_new_password = "";
         notify(data.message);
       } catch (err) {
         this.error = err.message;
@@ -174,12 +179,17 @@ export const ProfileView = {
           </div>
           <h2 class="h6 mt-2">Change password <span class="text-secondary fw-normal small">(optional)</span></h2>
           <div class="row g-2">
-            <div class="col-sm-6">
+            <div class="col-sm-4">
               <form-field v-model="form.current_password" label="Current password" name="current_password" type="password"
                           :errors="errors" :required="Boolean(form.new_password)" :attrs="{ autocomplete: 'current-password' }"></form-field>
             </div>
-            <div class="col-sm-6">
+            <div class="col-sm-4">
               <form-field v-model="form.new_password" label="New password" name="new_password" type="password" :errors="errors"
+                          :attrs="{ minlength: 8, maxlength: 128, autocomplete: 'new-password' }"></form-field>
+            </div>
+            <div class="col-sm-4">
+              <form-field v-model="form.confirm_new_password" label="Confirm new password" name="confirm_new_password" type="password"
+                          :errors="errors" :required="Boolean(form.new_password)" :toggle="false"
                           :attrs="{ minlength: 8, maxlength: 128, autocomplete: 'new-password' }"></form-field>
             </div>
           </div>

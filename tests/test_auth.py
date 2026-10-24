@@ -107,7 +107,8 @@ def test_profile_update_and_password_change(app, client, student_h):
     assert "current_password" in wrong.get_json()["errors"]
 
     ok = client.put("/api/auth/me", headers=student_h,
-                    json={"name": "Renamed", "current_password": PASSWORD, "new_password": "another-pass"})
+                    json={"name": "Renamed", "current_password": PASSWORD, "new_password": "another-pass",
+                          "confirm_new_password": "another-pass"})
     assert ok.status_code == 200
     assert find_user(app, "student@example.com").check_password("another-pass")
 
@@ -116,3 +117,14 @@ def test_unknown_api_url_is_json(client):
     response = client.get("/api/does-not-exist")
     assert response.status_code == 404
     assert "error" in response.get_json()
+
+
+def test_password_changes_need_matching_confirmation(client, admin_h, student_h):
+    response = client.put("/api/auth/me", headers=student_h, json={
+        "name": "Stu", "current_password": PASSWORD, "new_password": "another-pass", "confirm_new_password": "different",
+    })
+    assert response.get_json()["errors"]["confirm_new_password"] == "Passwords must match."
+    response = client.post("/api/admin/examiners", headers=admin_h, json={
+        "name": "Dr X", "email": "drx@example.com", "password": "examiner-pass", "confirm_password": "nope",
+    })
+    assert response.get_json()["errors"]["confirm_password"] == "Passwords must match."
