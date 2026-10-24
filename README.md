@@ -35,11 +35,14 @@ Exact versions are pinned in `requirements.txt`.
 - Examinations: create and edit (type, duration, maximum marks, instructions,
   slot-creation and booking windows) and move them through
   **Draft → Slot Creation → Booking Open → Closed → Completed**, opening and
-  closing examiner slot creation and student booking.
-- Rubrics: criteria with maximum marks and weightage (must total 100%); locked
+  closing examiner slot creation and student booking. Opening a stage starts
+  its window now and closing it ends the window now, so dates always match.
+- Rubrics: criteria with maximum marks and weightage (must total 100%); a new
+  examination starts with an "Overall performance" criterion at 100%; locked
   once marking starts.
-- Examiners: add (with an initial password), edit, deactivate, assign to and
-  unassign from examinations.
+- Examiners: add (initial password entered twice), edit, deactivate, assign to
+  and unassign from examinations. Each examiner gets a permanent proctor ID
+  (`P` + 3 digits).
 - Students: list, search, view history, deactivate.
 - All slots and all bookings, with search and filters.
 - Exceptional changes: move a slot to a new date/time even after students
@@ -48,18 +51,22 @@ Exact versions are pinned in `requirements.txt`.
   booking. Affected students are emailed.
 - Evaluation progress per examination and **result publication** (students are
   emailed).
-- Global search across students, examiners, examinations and bookings.
+- Global search across students, examiners, examinations and bookings; every
+  list also filters as you type.
 - Preview the monthly report, email it on demand, and send reminders now.
 
 ### Examiner (account created by the Admin)
 - Dashboard: assigned examinations, created slots, booked students, pending
   evaluations, upcoming slots.
 - Create slots (date, start/end time, capacity, optional meeting link and
-  notes) only while slot creation is open; edit or remove them before booking
-  begins. Slots must fit the examination duration and must not overlap.
+  notes) only while slot creation is open, one at a time or by **splitting a
+  time range** into up to 48 slots (all or nothing); edit or remove them before
+  booking begins. Slots must fit the examination duration, must not overlap and
+  must start after booking opens.
 - See the students booked into their own slots.
 - Evaluate with the rubric: save drafts, then submit (the weighted total is
-  computed on the server); mark a slot as completed.
+  computed on the server), or **mark a student absent** (0 for every criterion);
+  mark a slot, or their whole part of an examination, as completed.
 
 ### Student (self-registration)
 - Dashboard: available examinations and slots, upcoming bookings, latest
@@ -70,7 +77,8 @@ Exact versions are pinned in `requirements.txt`.
 - Cancel before the booking deadline; full booking history is kept.
 - Published results with per-criterion breakdown, examiner feedback and a
   printable scorecard (Print → Save as PDF).
-- Edit profile and change password.
+- Examiners appear to students only by their proctor ID (pages, emails, CSV).
+- Edit profile and change password (phone: optional, 10 digits, unique).
 
 ### Background jobs (Celery)
 | Job | Trigger | What it does |
@@ -228,6 +236,8 @@ python -m flask run-job report --month 2026-09
   has started and once the rubric totals 100%.
 - Results are published only when booking is closed and every booking has a
   submitted evaluation; students see only their own published results.
+- The Admin can reschedule a booking only before its slot starts, and can
+  change a slot's examiner only before any evaluation exists for it.
 - Bookings and evaluations are never deleted, so history is complete.
 
 ## API overview
