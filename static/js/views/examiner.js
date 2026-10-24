@@ -349,6 +349,19 @@ export const ExaminerEvaluate = {
         this.error = err.message;
       }
     },
+    async markAbsent() {
+      if (!confirm("Mark this student absent? Every criterion gets 0 and the evaluation is locked.")) return;
+      this.saving = true;
+      try {
+        const data = await api.post(`/examiner/bookings/${this.id}/absent`, { remarks: this.remarks });
+        notify(data.message);
+        this.$router.push(`/examiner/examinations/${this.data.examination.id}/students`);
+      } catch (err) {
+        this.formError = err.message;
+      } finally {
+        this.saving = false;
+      }
+    },
     async save(submit) {
       if (submit && !confirm("Submit this evaluation? It cannot be edited afterwards.")) return;
       this.saving = true;
@@ -402,6 +415,7 @@ export const ExaminerEvaluate = {
               <div v-if="!locked" class="d-flex flex-wrap gap-2 mt-3">
                 <button type="button" class="btn btn-outline-primary" :disabled="saving" @click="save(false)">Save draft</button>
                 <button type="submit" class="btn btn-primary" :disabled="saving || !complete">Submit evaluation</button>
+                <button type="button" class="btn btn-outline-danger ms-sm-auto" :disabled="saving" @click="markAbsent">Mark absent</button>
               </div>
             </form>
           </div></div>
@@ -411,7 +425,8 @@ export const ExaminerEvaluate = {
             <div class="small text-secondary text-uppercase">Weighted total</div>
             <div class="display-6 fw-bold text-primary">{{ $f.fmtMarks(Math.round(total * 100) / 100) }}</div>
             <div class="text-secondary">out of {{ data.examination.maximum_marks }}</div>
-            <div class="mt-2"><status-badge :status="data.evaluation?.status || 'not_started'"></status-badge></div>
+            <div class="mt-2"><status-badge :status="data.evaluation?.status || 'not_started'"></status-badge>
+              <span v-if="data.evaluation?.is_absent" class="badge text-bg-danger ms-1">Absent</span></div>
             <div v-if="data.evaluation?.evaluated_at" class="small text-secondary mt-1">Submitted {{ $f.fmtDateTime(data.evaluation.evaluated_at) }}</div>
           </div></div>
         </div>

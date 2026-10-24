@@ -429,6 +429,8 @@ class Evaluation(db.Model):
     total_marks = db.Column(db.Float)
     remarks = db.Column(db.Text)
     status = db.Column(db.String(20), nullable=False, default="draft")
+    # Absent students are submitted with 0 for every criterion.
+    is_absent = db.Column(db.Boolean, nullable=False, default=False)
     evaluated_at = db.Column(db.DateTime)
     published_at = db.Column(db.DateTime)
 

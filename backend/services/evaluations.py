@@ -173,13 +173,20 @@ def evaluation_block_reason(booking):
     return None
 
 
-def save_evaluation(booking, marks, remarks, submit):
-    """marks: {criterion_id: float or None}. Saves a draft or submits."""
+def save_evaluation(booking, marks, remarks, submit, absent=False):
+    """marks: {criterion_id: float or None}. Saves a draft or submits.
+
+    An absent student is submitted with 0 for every criterion.
+    """
     reason = evaluation_block_reason(booking)
     if reason:
         raise ApiError(reason, 409)
     exam = booking.slot.examination
     criteria = sorted_criteria(exam)
+    if absent:
+        marks = {c.id: 0.0 for c in criteria}
+        remarks = remarks or "Absent"
+        submit = True
 
     errors = {}
     for c in criteria:
@@ -207,6 +214,7 @@ def save_evaluation(booking, marks, remarks, submit):
             evaluation.scores.append(EvaluationScore(rubric_criterion=criterion, marks_awarded=value))
 
     evaluation.remarks = remarks
+    evaluation.is_absent = absent
     if submit:
         evaluation.total_marks = weighted_total(exam, criteria, marks)
         evaluation.status = "submitted"

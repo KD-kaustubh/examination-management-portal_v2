@@ -373,7 +373,7 @@ export const StudentResults = {
       <div v-for="r in results" :key="r.id" class="col-md-6 col-xl-4">
         <router-link :to="'/student/results/' + r.id" class="card h-100 text-decoration-none text-body">
           <div class="card-body">
-            <div class="fw-semibold">{{ r.exam.name }}</div>
+            <div class="fw-semibold">{{ r.exam.name }} <span v-if="r.is_absent" class="badge text-bg-danger">Absent</span></div>
             <div class="small text-secondary">{{ r.exam.course_code }} · {{ $f.fmtDate(r.slot.exam_date) }}</div>
             <div class="fs-4 fw-bold mt-2">{{ $f.fmtMarks(r.total_marks) }} <span class="fs-6 text-secondary">/ {{ r.exam.maximum_marks }}</span></div>
             <div class="progress" style="height: 6px"><div class="progress-bar" :style="{ width: r.percentage + '%' }"></div></div>
@@ -424,6 +424,7 @@ export const StudentResultDetail = {
             <div class="small text-secondary text-uppercase">Total marks</div>
             <div class="display-6 fw-bold text-primary">{{ $f.fmtMarks(result.total_marks) }}</div>
             <div class="text-secondary">out of {{ result.exam.maximum_marks }} ({{ result.percentage }}%)</div>
+            <div v-if="result.is_absent" class="badge text-bg-danger mt-1">Marked absent</div>
             <hr>
             <div class="small">{{ $f.fmtSlot(result.slot) }}</div>
             <div class="small">Examiner: {{ result.examiner?.name || result.slot.examiner.name }}</div>

@@ -55,6 +55,7 @@
         </tr>
       </tfoot>
     </table>
+    {% if result.is_absent %}<div class="alert alert-danger py-2">Marked absent for this examination.</div>{% endif %}
     <div class="mb-3">
       <div class="small text-secondary">Examiner remarks</div>
       <div style="white-space: pre-line;">{{ result.remarks or "—" }}</div>

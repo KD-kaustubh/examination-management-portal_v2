@@ -333,7 +333,8 @@ export const AdminExamResults = {
             <td class="small">{{ $f.fmtSlot(b.slot) }}</td>
             <td>{{ b.evaluation?.examiner?.name || b.slot.examiner.name }}</td>
             <td>{{ b.evaluation && b.evaluation.total_marks !== null ? $f.fmtMarks(b.evaluation.total_marks) : '—' }}</td>
-            <td><status-badge :status="b.evaluation_status"></status-badge></td>
+            <td><status-badge :status="b.evaluation_status"></status-badge>
+              <span v-if="b.evaluation?.is_absent" class="badge text-bg-danger ms-1">Absent</span></td>
             <td class="text-end"><button v-if="b.evaluation" class="btn btn-sm btn-outline-secondary" @click="viewing = b">Details</button></td>
           </tr></tbody>
         </table>

@@ -234,3 +234,11 @@ def save_evaluation(booking_id):
     message = f"Evaluation for {booking.student.name} submitted." if submit else "Draft saved."
     return jsonify(message=message, evaluation=evaluation_json(evaluation))
 
+
+@examiner_api.post("/bookings/<int:booking_id>/absent")
+def mark_absent(booking_id):
+    booking = evaluation_rules.own_booking(booking_id, current_user)
+    remarks = Payload(request.get_json(silent=True)).text("remarks", max_len=2000)
+    evaluation = evaluation_rules.save_evaluation(booking, {}, remarks, submit=True, absent=True)
+    invalidate_stats()
+    return jsonify(message=f"{booking.student.name} marked absent.", evaluation=evaluation_json(evaluation))

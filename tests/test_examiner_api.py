@@ -234,3 +234,24 @@ def test_slot_must_start_after_booking_opens(client, examiner_h, setup_exam):
     tomorrow_early = client.post(f"/api/examiner/examinations/{ids['exam']}/slots", headers=examiner_h,
                                  json=slot_payload(day_offset=1, start="00:00", end="00:30"))
     assert "after booking opens" in tomorrow_early.get_json()["errors"]["exam_date"]
+
+
+def test_mark_absent(app, client, examiner_h, setup_exam, book):
+    ids = setup_exam(status="closed", slots=[("examiner", -1, "10:00", 3)])
+    booking_id = book(ids["slots"][0])
+    response = client.post(f"/api/examiner/bookings/{booking_id}/absent", headers=examiner_h, json={})
+    evaluation = response.get_json()["evaluation"]
+    assert evaluation["is_absent"] is True
+    assert evaluation["total_marks"] == 0
+    assert evaluation["remarks"] == "Absent"
+    assert {s["marks_awarded"] for s in evaluation["scores"]} == {0}
+    # Locked afterwards, and the examination can now be completed.
+    assert client.post(f"/api/examiner/bookings/{booking_id}/absent", headers=examiner_h, json={}).status_code == 409
+    assert client.post(f"/api/examiner/examinations/{ids['exam']}/complete", headers=examiner_h).status_code == 200
+
+
+def test_cannot_mark_absent_before_slot_starts(client, examiner_h, setup_exam, book):
+    ids = setup_exam(status="booking_open", slots=[("examiner", 3, "10:00", 3)])
+    booking_id = book(ids["slots"][0])
+    response = client.post(f"/api/examiner/bookings/{booking_id}/absent", headers=examiner_h, json={"remarks": "x"})
+    assert response.status_code == 409

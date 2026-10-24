@@ -135,6 +135,7 @@ def evaluation_json(evaluation, scores=True):
         "status": evaluation.status,
         "total_marks": evaluation.total_marks,
         "remarks": evaluation.remarks,
+        "is_absent": evaluation.is_absent,
         "examiner": user_brief(evaluation.examiner),
         "evaluated_at": iso_local(evaluation.evaluated_at),
         "published_at": iso_local(evaluation.published_at),
