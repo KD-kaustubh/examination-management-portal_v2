@@ -250,8 +250,8 @@ export const AdminBookings = {
             <td><status-badge :status="b.status"></status-badge></td>
             <td class="text-end text-nowrap">
               <template v-if="b.status === 'booked' && b.evaluation_status === 'not_started'">
-                <button class="btn btn-sm btn-outline-primary" @click="openMove(b)">Reschedule</button>
-                <button class="btn btn-sm btn-outline-danger ms-1" @click="cancel(b)">Cancel</button>
+                <button v-if="!b.slot.started" class="btn btn-sm btn-outline-primary me-1" @click="openMove(b)">Reschedule</button>
+                <button class="btn btn-sm btn-outline-danger" @click="cancel(b)">Cancel</button>
               </template>
             </td>
           </tr>
