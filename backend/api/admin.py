@@ -62,7 +62,6 @@ from backend.tasks import (
     send_slot_change_emails,
 )
 from backend.utils import (
-    PHONE_PATTERN,
     ApiError,
     Payload,
     commit_or_error,
@@ -70,6 +69,7 @@ from backend.utils import (
     id_arg,
     like,
     not_found,
+    phone_taken,
     query_text,
 )
 
@@ -538,8 +538,7 @@ def read_examiner(payload, creating):
     values = {
         "name": payload.text("name", required=True, max_len=120),
         "email": payload.email("email"),
-        "phone": payload.text("phone", max_len=20, pattern=PHONE_PATTERN,
-                              message="Use 7-20 digits, spaces, +, - or brackets."),
+        "phone": payload.phone(),
         "department": payload.text("department", max_len=120),
         "designation": payload.text("designation", max_len=120),
     }
@@ -578,6 +577,8 @@ def create_examiner():
     values, password = read_examiner(Payload(request.get_json(silent=True)), creating=True)
     if User.query.filter_by(email=values["email"]).first() is not None:
         raise field_error("email", "An account with this email already exists.", 409)
+    if phone_taken(values["phone"]):
+        raise field_error("phone", "This phone number is already used by another account.", 409)
     examiner = User(role=ROLE_EXAMINER, password=password, **values)
     db.session.add(examiner)
     commit_or_error("Could not create the examiner")
@@ -611,6 +612,8 @@ def update_examiner(user_id):
     duplicate = User.query.filter(User.email == values["email"], User.id != examiner.id).first()
     if duplicate is not None:
         raise field_error("email", "An account with this email already exists.", 409)
+    if phone_taken(values["phone"], exclude_user_id=examiner.id):
+        raise field_error("phone", "This phone number is already used by another account.", 409)
     for name, value in values.items():
         setattr(examiner, name, value)
     if password:

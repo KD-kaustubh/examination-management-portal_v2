@@ -88,7 +88,7 @@ class User(db.Model):
     # Deactivated accounts are refused at login and on every API request.
     is_active = db.Column(db.Boolean, nullable=False, default=True)
     department = db.Column(db.String(120))
-    phone = db.Column(db.String(30))
+    phone = db.Column(db.String(10), unique=True)
     designation = db.Column(db.String(120))
     created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
 

@@ -101,7 +101,7 @@ export const RegisterView = {
       <div class="row g-2">
         <div class="col-sm-6">
           <form-field v-model="form.phone" label="Phone" name="phone" type="tel" :errors="errors"
-                      :attrs="{ pattern: $f.PHONE_PATTERN, title: '7-20 digits, spaces, +, - or brackets' }"></form-field>
+                      :attrs="{ pattern: $f.PHONE_PATTERN, title: '10-digit phone number' }"></form-field>
         </div>
         <div class="col-sm-6">
           <form-field v-model="form.department" label="Programme / Department" name="department" :errors="errors"
@@ -171,7 +171,7 @@ export const ProfileView = {
           <div class="row g-2">
             <div class="col-sm-6">
               <form-field v-model="form.phone" label="Phone" name="phone" type="tel" :errors="errors"
-                          :attrs="{ pattern: $f.PHONE_PATTERN, title: '7-20 digits, spaces, +, - or brackets' }"></form-field>
+                          :attrs="{ pattern: $f.PHONE_PATTERN, title: '10-digit phone number' }"></form-field>
             </div>
             <div class="col-sm-6">
               <form-field v-model="form.department" label="Department" name="department" :errors="errors" :attrs="{ maxlength: 120 }"></form-field>

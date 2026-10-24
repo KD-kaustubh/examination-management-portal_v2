@@ -98,9 +98,10 @@ def test_tampered_token_rejected(client, student_h):
 
 
 def test_profile_update_and_password_change(app, client, student_h):
-    response = client.put("/api/auth/me", headers=student_h, json={"name": "Renamed", "phone": "+91 98765 43210"})
+    response = client.put("/api/auth/me", headers=student_h, json={"name": "Renamed", "phone": "98765 43210"})
     assert response.status_code == 200
     assert response.get_json()["user"]["name"] == "Renamed"
+    assert response.get_json()["user"]["phone"] == "9876543210"
 
     wrong = client.put("/api/auth/me", headers=student_h,
                        json={"name": "Renamed", "current_password": "bad", "new_password": "another-pass"})
@@ -128,3 +129,16 @@ def test_password_changes_need_matching_confirmation(client, admin_h, student_h)
         "name": "Dr X", "email": "drx@example.com", "password": "examiner-pass", "confirm_password": "nope",
     })
     assert response.get_json()["errors"]["confirm_password"] == "Passwords must match."
+
+
+def test_phone_must_be_ten_unique_digits(client, student_h, student2_h):
+    for bad in ("12345", "+91 98765 43210", "98765-4321x"):
+        response = client.put("/api/auth/me", headers=student_h, json={"name": "Stu", "phone": bad})
+        assert response.get_json()["errors"]["phone"] == "Enter a 10-digit phone number."
+    assert client.put("/api/auth/me", headers=student_h, json={"name": "Stu", "phone": "98765-43210"}).status_code == 200
+    # Saving your own number again is fine; someone else's is not.
+    assert client.put("/api/auth/me", headers=student_h, json={"name": "Stu", "phone": "9876543210"}).status_code == 200
+    taken = client.put("/api/auth/me", headers=student2_h, json={"name": "Other", "phone": "9876543210"})
+    assert taken.status_code == 409
+    assert "already used" in taken.get_json()["errors"]["phone"]
+    assert register(client, phone="98765 43210").status_code == 409

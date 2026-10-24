@@ -77,6 +77,6 @@ export const EXAM_STATUSES = [
 ];
 
 // HTML pattern attribute (valid in both "u" and "v" regex modes).
-export const PHONE_PATTERN = String.raw`[0-9 +\-\(\)]{7,20}`;
+export const PHONE_PATTERN = String.raw`(\d[ \-]?){9}\d`;
 
 export const formatters = { fmtDate, fmtDateTime, fmtSlot, fmtMarks, titleCase, badgeClass, TZ, PHONE_PATTERN };

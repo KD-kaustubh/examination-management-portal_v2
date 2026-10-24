@@ -12,13 +12,12 @@ from datetime import date, datetime, time, timedelta
 from flask import current_app
 from sqlalchemy.exc import IntegrityError
 
-from backend.models import db, utcnow
+from backend.models import User, db, utcnow
 
 DATETIME_FORMAT = "%Y-%m-%dT%H:%M"
 DATE_FORMAT = "%Y-%m-%d"
 TIME_FORMAT = "%H:%M"
 EMAIL_PATTERN = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
-PHONE_PATTERN = r"^[0-9+()\- ]{7,20}$"
 
 
 class ApiError(Exception):
@@ -141,6 +140,17 @@ class Payload:
             self.error(name, f"Must be at most {max_value:g}.")
         return number
 
+    def phone(self, name="phone"):
+        """Optional; exactly 10 digits once spaces and dashes are removed."""
+        value = self._raw(name)
+        if value is None:
+            return None
+        digits = re.sub(r"[\s-]", "", str(value))
+        if not re.fullmatch(r"\d{10}", digits):
+            self.error(name, "Enter a 10-digit phone number.")
+            return None
+        return digits
+
     def choice(self, name, choices, required=False, default=None):
         value = self._raw(name)
         if value is None:
@@ -185,6 +195,15 @@ class Payload:
     def raise_if_errors(self, message="Please correct the highlighted fields."):
         if self.errors:
             raise ApiError(message, 400, self.errors)
+
+
+def phone_taken(phone, exclude_user_id=None):
+    if not phone:
+        return False
+    query = User.query.filter(User.phone == phone)
+    if exclude_user_id is not None:
+        query = query.filter(User.id != exclude_user_id)
+    return query.first() is not None
 
 
 def commit_or_error(message):

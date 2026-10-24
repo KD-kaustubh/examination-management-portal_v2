@@ -108,9 +108,9 @@ def seed_demo():
         User(name=name, email=email, password=DEMO_PASSWORD_EXAMINER, role=ROLE_EXAMINER,
              department=dept, designation=desig, phone=phone)
         for name, email, dept, desig, phone in [
-            ("Dr. Meera Iyer", "meera@emp.local", "Computer Science", "Associate Professor", "+91 98400 11111"),
-            ("Prof. Arjun Rao", "arjun@emp.local", "Data Science", "Professor", "+91 98400 22222"),
-            ("Dr. Kavya Nair", "kavya@emp.local", "Computer Science", "Assistant Professor", "+91 98400 33333"),
+            ("Dr. Meera Iyer", "meera@emp.local", "Computer Science", "Associate Professor", "9840011111"),
+            ("Prof. Arjun Rao", "arjun@emp.local", "Data Science", "Professor", "9840022222"),
+            ("Dr. Kavya Nair", "kavya@emp.local", "Computer Science", "Assistant Professor", "9840033333"),
         ]
     ]
     students = [

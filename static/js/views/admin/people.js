@@ -108,7 +108,7 @@ export const AdminExaminers = {
           <div class="col-sm-6"><form-field v-model="form.department" label="Department" name="department" :errors="errors" :attrs="{ maxlength: 120 }"></form-field></div>
           <div class="col-sm-6"><form-field v-model="form.designation" label="Designation" name="designation" :errors="errors" :attrs="{ maxlength: 120 }"></form-field></div>
         </div>
-        <form-field v-model="form.phone" label="Phone" name="phone" type="tel" :errors="errors" :attrs="{ pattern: $f.PHONE_PATTERN }"></form-field>
+        <form-field v-model="form.phone" label="Phone" name="phone" type="tel" :errors="errors" :attrs="{ pattern: $f.PHONE_PATTERN, title: '10-digit phone number' }"></form-field>
         <form-field v-model="form.password" :label="editing === 'new' ? 'Initial password' : 'Reset password'" name="password" type="password"
                     :errors="errors" :required="editing === 'new'" :help="editing === 'new' ? 'Share it with the examiner; they can change it in their profile.' : 'Leave empty to keep the current password.'"
                     :attrs="{ minlength: 8, maxlength: 128, autocomplete: 'new-password' }"></form-field>

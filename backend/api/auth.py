@@ -10,7 +10,7 @@ from backend.api.serializers import user_json
 from backend.auth import login_block_reason, role_required
 from backend.cache import revoke_token
 from backend.models import ROLE_STUDENT, User, db
-from backend.utils import PHONE_PATTERN, ApiError, Payload, field_error
+from backend.utils import ApiError, Payload, field_error, phone_taken
 
 auth_api = Blueprint("auth", __name__)
 
@@ -21,8 +21,7 @@ MAX_PASSWORD = 128
 def read_profile(payload):
     return {
         "name": payload.text("name", required=True, max_len=120),
-        "phone": payload.text("phone", max_len=20, pattern=PHONE_PATTERN,
-                              message="Use 7-20 digits, spaces, +, - or brackets."),
+        "phone": payload.phone(),
         "department": payload.text("department", max_len=120),
     }
 
@@ -47,6 +46,8 @@ def register():
 
     if User.query.filter_by(email=email).first() is not None:
         raise field_error("email", "An account with this email already exists.", 409)
+    if phone_taken(fields["phone"]):
+        raise field_error("phone", "This phone number is already used by another account.", 409)
     user = User(email=email, password=password, role=ROLE_STUDENT, **fields)
     try:
         db.session.add(user)
@@ -94,6 +95,8 @@ def update_me():
             payload.error("current_password", "Your current password is incorrect.")
         new_password = read_new_password(payload, "new_password", "confirm_new_password")
     payload.raise_if_errors()
+    if phone_taken(fields["phone"], exclude_user_id=current_user.id):
+        raise field_error("phone", "This phone number is already used by another account.", 409)
 
     for name, value in fields.items():
         setattr(current_user, name, value)
