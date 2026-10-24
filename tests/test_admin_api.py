@@ -1,6 +1,8 @@
+from datetime import timedelta
+
 from helpers import hours_from_now, local_iso, login
 
-from backend.models import Evaluation, Examination, db
+from backend.models import Evaluation, Examination, db, utcnow
 
 
 def exam_payload(course_id, **overrides):
@@ -280,3 +282,33 @@ def test_odd_search_input_is_safe(client, admin_h, setup_exam, book):
     # Typed numbers no longer match hidden booking ids.
     assert client.get("/api/admin/bookings?q=1234", headers=admin_h).get_json()["bookings"] == []
     assert client.get(f"/api/admin/examinations/{huge}", headers=admin_h).status_code == 404
+
+
+def test_opening_and_closing_stages_moves_the_windows(app, client, admin_h, examiner_h):
+    course_id = create_course(client, admin_h)
+    exam = client.post("/api/admin/examinations", headers=admin_h, json=exam_payload(course_id)).get_json()["examination"]
+    status_url = f"/api/admin/examinations/{exam['id']}/status"
+
+    # Slot creation was due to open in an hour: "open now" lets examiners start immediately.
+    client.patch(status_url, headers=admin_h, json={"status": "slot_creation"})
+    with app.app_context():
+        stored = db.session.get(Examination, exam["id"])
+        assert stored.slot_creation_start <= utcnow()
+
+    # Opening booking closes slot creation now and starts the booking window now.
+    client.patch(status_url, headers=admin_h, json={"status": "booking_open"})
+    with app.app_context():
+        stored = db.session.get(Examination, exam["id"])
+        now = utcnow() + timedelta(seconds=1)
+        assert stored.slot_creation_end < now and stored.booking_start < now < stored.booking_end
+        assert stored.slot_creation_end <= stored.booking_start
+
+    # Closing booking really shuts it: students can no longer book.
+    client.patch(status_url, headers=admin_h, json={"status": "closed"})
+    detail = client.get(f"/api/admin/examinations/{exam['id']}", headers=admin_h).get_json()["examination"]
+    assert detail["booking_window"] == "closed"
+
+    # Reopening a window whose closing time has passed asks for a new closing time.
+    response = client.patch(status_url, headers=admin_h, json={"status": "booking_open"})
+    assert response.status_code == 409
+    assert "Set a later closing time" in response.get_json()["error"]

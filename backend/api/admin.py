@@ -50,7 +50,7 @@ from backend.models import (
 from backend.services import bookings as booking_rules
 from backend.services import evaluations as evaluation_rules
 from backend.services import slots as slot_rules
-from backend.services.windows import status_change_block_reason
+from backend.services.windows import apply_status, status_change_block_reason
 from backend.tasks import (
     monthly_report_html,
     previous_month,
@@ -426,11 +426,8 @@ def change_status(exam_id):
     payload = Payload(request.get_json(silent=True))
     status = payload.choice("status", EXAM_STATUSES, required=True)
     payload.raise_if_errors()
-    reason = status_change_block_reason(exam, status)
-    if reason:
-        raise field_error("status", reason, 409)
-    exam.status = status
-    db.session.commit()
+    apply_status(exam, status)
+    commit_or_error("Could not change the status")
     invalidate_exam(exam.id)
     return jsonify(message=f"{exam.name} is now {exam_json(exam)['status_label']}.", examination=exam_json(exam))
 
