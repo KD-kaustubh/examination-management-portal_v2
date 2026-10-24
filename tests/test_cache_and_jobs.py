@@ -146,3 +146,19 @@ def test_seed_demo_command(app, monkeypatch):
 def test_reminder_window_uses_local_dates(app):
     with app.app_context():
         assert tasks.next_month(date(2026, 2, 1)) - timedelta(days=1) == date(2026, 2, 28)
+
+
+def test_examiner_views_use_cached_rubric(app, client, admin_h, examiner_h, setup_exam):
+    ids = setup_exam(status="slot_creation", rubric=False)
+    url = f"/api/examiner/examinations/{ids['exam']}"
+    assert client.get(url, headers=examiner_h).get_json()["criteria"] == []
+    with app.app_context():
+        hits = get_cache().hits
+    client.get(url, headers=examiner_h)
+    with app.app_context():
+        assert get_cache().hits == hits + 1
+
+    client.post(f"/api/admin/examinations/{ids['exam']}/rubric", headers=admin_h,
+                json={"criterion_name": "Demo", "maximum_marks": 10, "weightage": 100})
+    criteria = client.get(url, headers=examiner_h).get_json()["criteria"]
+    assert [c["criterion_name"] for c in criteria] == ["Demo"]

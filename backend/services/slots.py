@@ -184,6 +184,47 @@ def complete_slot(slot):
     return slot
 
 
+def complete_examination(exam, examiner):
+    """Complete all of an examiner's slots for an examination at once.
+
+    When the examination is closed and every slot (of all examiners) is
+    completed, the examination itself becomes completed. Returns that flag.
+    """
+    slots = ExaminationSlot.query.filter(
+        ExaminationSlot.examination_id == exam.id,
+        ExaminationSlot.examiner_id == examiner.id,
+        ExaminationSlot.status != SLOT_CANCELLED,
+    ).all()
+    if not slots:
+        raise ApiError("You have no slots for this examination.", 409)
+    open_slots = [s for s in slots if s.status != SLOT_COMPLETED]
+    if not open_slots:
+        raise ApiError("Your part of this examination is already completed.", 409)
+    not_started = sum(1 for s in open_slots if not slot_has_started(s))
+    if not_started:
+        raise ApiError(f"{not_started} of your slot(s) have not taken place yet.", 409)
+    pending = Booking.query.filter(
+        Booking.slot_id.in_([s.id for s in open_slots]),
+        Booking.status != BOOKING_CANCELLED,
+        Booking.status != BOOKING_COMPLETED,
+    ).count()
+    if pending:
+        raise ApiError(f"{pending} booked student(s) still need a submitted evaluation.", 409)
+
+    for slot in open_slots:
+        slot.status = SLOT_COMPLETED
+    db.session.flush()
+    remaining = ExaminationSlot.query.filter(
+        ExaminationSlot.examination_id == exam.id,
+        ExaminationSlot.status.notin_(CLOSED_SLOT_STATUSES),
+    ).count()
+    exam_completed = exam.status == "closed" and remaining == 0
+    if exam_completed:
+        exam.status = "completed"
+    db.session.commit()
+    return exam_completed
+
+
 def reassign_slot(slot, examiner):
     """Admin: hand a slot (and its booked students) to another examiner."""
     if examiner is None or examiner.role != ROLE_EXAMINER:

@@ -1,6 +1,7 @@
 """Model -> JSON conversion for API responses."""
 
 from backend.models import BOOKING_CANCELLED
+from backend.services.evaluations import criterion_json  # noqa: F401  (re-exported)
 from backend.services.windows import (
     STATUS_LABELS,
     booking_window_state,
@@ -101,17 +102,6 @@ def exam_brief(exam):
         "maximum_marks": exam.maximum_marks,
         "duration_minutes": exam.duration_minutes,
         "results_published": exam.results_published,
-    }
-
-
-def criterion_json(criterion):
-    return {
-        "id": criterion.id,
-        "examination_id": criterion.examination_id,
-        "criterion_name": criterion.criterion_name,
-        "maximum_marks": criterion.maximum_marks,
-        "weightage": criterion.weightage,
-        "description": criterion.description,
     }
 
 

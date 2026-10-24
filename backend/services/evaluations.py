@@ -10,6 +10,7 @@ server, marks the booking completed and locks the evaluation.
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError, OperationalError
 
+from backend.cache import cached, rubric_key
 from backend.models import (
     BOOKING_CANCELLED,
     BOOKING_COMPLETED,
@@ -59,6 +60,29 @@ def rubric_ready(exam):
 
 def sorted_criteria(exam):
     return sorted(exam.rubric_criteria, key=lambda c: c.id)
+
+
+def criterion_json(criterion):
+    return {
+        "id": criterion.id,
+        "examination_id": criterion.examination_id,
+        "criterion_name": criterion.criterion_name,
+        "maximum_marks": criterion.maximum_marks,
+        "weightage": criterion.weightage,
+        "description": criterion.description,
+    }
+
+
+def cached_rubric(exam):
+    """The rubric as JSON, from Redis when possible (dropped by invalidate_exam)."""
+
+    def build():
+        return {
+            "criteria": [criterion_json(c) for c in sorted_criteria(exam)],
+            "total_weightage": total_weightage(exam),
+        }
+
+    return cached(rubric_key(exam.id), build)
 
 
 def save_criterion(exam, criterion, values):

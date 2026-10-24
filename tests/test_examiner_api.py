@@ -194,3 +194,36 @@ def test_evaluation_records_examiner(app, client, examiner_h, setup_exam, book):
     with app.app_context():
         evaluation = Evaluation.query.filter_by(booking_id=booking_id).one()
         assert evaluation.examiner.email == "examiner@example.com"
+
+
+def test_complete_examination(app, client, examiner_h, examiner2_h, setup_exam, book):
+    from backend.models import Examination
+
+    ids = setup_exam(status="closed", slots=[("examiner", -1, "10:00", 3), ("examiner2", -1, "12:00", 3)])
+    booking_id = book(ids["slots"][0])
+    url = f"/api/examiner/examinations/{ids['exam']}/complete"
+    blocked = client.post(url, headers=examiner_h)
+    assert blocked.status_code == 409
+    assert "1 booked student(s)" in blocked.get_json()["error"]
+
+    concepts, communication = ids["criteria"]
+    client.put(f"/api/examiner/bookings/{booking_id}/evaluation", headers=examiner_h,
+               json={"scores": {str(concepts): 5, str(communication): 5}, "submit": True})
+    done = client.post(url, headers=examiner_h)
+    assert done.status_code == 200
+    assert done.get_json()["examination"]["my_completed"] is True
+    with app.app_context():
+        assert db.session.get(ExaminationSlot, ids["slots"][1]).status == "available"  # other examiner's slot
+        assert db.session.get(Examination, ids["exam"]).status == "closed"
+
+    # The last examiner finishing completes the examination itself.
+    assert client.post(url, headers=examiner2_h).status_code == 200
+    with app.app_context():
+        assert db.session.get(Examination, ids["exam"]).status == "completed"
+    assert client.post(url, headers=examiner_h).status_code == 409
+
+
+def test_cannot_complete_examination_before_slots_happen(client, examiner_h, setup_exam):
+    ids = setup_exam(status="booking_open", slots=[("examiner", 3, "10:00", 3)])
+    response = client.post(f"/api/examiner/examinations/{ids['exam']}/complete", headers=examiner_h)
+    assert "not taken place yet" in response.get_json()["error"]

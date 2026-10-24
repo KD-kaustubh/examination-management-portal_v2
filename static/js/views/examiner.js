@@ -88,7 +88,8 @@ export const ExaminerExams = {
             <div class="small">{{ e.exam_type_label }} · {{ e.duration_minutes }} min · {{ e.maximum_marks }} marks</div>
             <div class="small">Slot creation: {{ $f.fmtDateTime(e.slot_creation_start) }} → {{ $f.fmtDateTime(e.slot_creation_end) }}</div>
             <div class="small">Booking: {{ $f.fmtDateTime(e.booking_start) }} → {{ $f.fmtDateTime(e.booking_end) }}</div>
-            <div class="small mt-2"><strong>{{ e.my_slots }}</strong> slot(s) by you · rubric {{ e.rubric_total }}%</div>
+            <div class="small mt-2"><strong>{{ e.my_slots }}</strong> slot(s) by you · rubric {{ e.rubric_total }}%
+              <span v-if="e.my_completed" class="badge text-bg-dark ms-1">Completed by you</span></div>
           </div>
           <div class="card-footer bg-white d-flex gap-2">
             <router-link :to="'/examiner/examinations/' + e.id" class="btn btn-sm btn-primary">Slots</router-link>
@@ -186,6 +187,15 @@ export const ExaminerExamSlots = {
         notify(err.message, "danger");
       }
     },
+    async completeExam() {
+      if (!confirm("Mark this examination as completed? All your slots for it will be closed.")) return;
+      try {
+        notify((await api.post(`/examiner/examinations/${this.id}/complete`)).message);
+        this.load();
+      } catch (err) {
+        notify(err.message, "danger");
+      }
+    },
   },
   template: `
   <div>
@@ -195,7 +205,9 @@ export const ExaminerExamSlots = {
       <page-header :title="exam.name" :subtitle="exam.course.code + ' · ' + exam.exam_type_label + ' · ' + exam.duration_minutes + ' minutes per student'" back="/examiner/examinations">
         <router-link :to="'/examiner/examinations/' + exam.id + '/students'" class="btn btn-sm btn-outline-primary">Booked students</router-link>
         <button class="btn btn-sm btn-primary" :disabled="!canPlan" @click="open()">Create slot</button>
+        <button v-if="exam.my_slots && !exam.my_completed" class="btn btn-sm btn-outline-dark" @click="completeExam">Mark examination as completed</button>
       </page-header>
+      <div v-if="exam.my_completed" class="alert alert-dark py-2">You have completed this examination.</div>
       <div v-if="exam.slot_creation_block_reason" class="alert alert-secondary py-2">{{ exam.slot_creation_block_reason }}
         <span v-if="exam.status !== 'slot_creation'">Existing slots can no longer be edited by you; contact the Admin for changes.</span></div>
       <div v-else class="alert alert-success py-2">Slot creation is open until {{ $f.fmtDateTime(exam.slot_creation_end) }} {{ $f.TZ }}.</div>

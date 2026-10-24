@@ -24,7 +24,6 @@ from backend.cache import (
     get_cache,
     invalidate_exam,
     invalidate_stats,
-    rubric_key,
 )
 from backend.models import (
     BOOKING_BOOKED,
@@ -388,7 +387,7 @@ def get_examination(exam_id):
     ]
     return jsonify(
         examination=exam_json(exam),
-        criteria=[criterion_json(c) for c in evaluation_rules.sorted_criteria(exam)],
+        criteria=evaluation_rules.cached_rubric(exam)["criteria"],
         rubric_locked=evaluation_rules.rubric_locked(exam),
         examiners=[dict(user_json(a.examiner), slot_count=slot_counts.get(a.examiner_id, 0)) for a in assigned],
         available_examiners=[user_json(u) for u in available],
@@ -443,15 +442,7 @@ def read_criterion(payload):
 @admin_api.get("/examinations/<int:exam_id>/rubric")
 def get_rubric(exam_id):
     exam = get_or_404(Examination, exam_id, "Examination")
-
-    def build():
-        return {
-            "criteria": [criterion_json(c) for c in evaluation_rules.sorted_criteria(exam)],
-            "total_weightage": evaluation_rules.total_weightage(exam),
-        }
-
-    data = cached(rubric_key(exam.id), build)
-    return jsonify(**data, locked=evaluation_rules.rubric_locked(exam))
+    return jsonify(**evaluation_rules.cached_rubric(exam), locked=evaluation_rules.rubric_locked(exam))
 
 
 @admin_api.post("/examinations/<int:exam_id>/rubric")

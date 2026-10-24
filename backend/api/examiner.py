@@ -3,7 +3,7 @@
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import current_user
 
-from backend.api.serializers import booking_json, criterion_json, evaluation_json, exam_json, slot_json
+from backend.api.serializers import booking_json, evaluation_json, exam_json, slot_json
 from backend.auth import role_required
 from backend.cache import invalidate_exam, invalidate_stats
 from backend.models import (
@@ -48,7 +48,9 @@ def my_slots_query(exam_id=None):
 
 def exam_row(exam):
     data = exam_json(exam)
-    data["my_slots"] = my_slots_query(exam.id).filter(ExaminationSlot.status != "cancelled").count()
+    statuses = [s.status for s in my_slots_query(exam.id) if s.status != "cancelled"]
+    data["my_slots"] = len(statuses)
+    data["my_completed"] = bool(statuses) and all(s == "completed" for s in statuses)
     data["slot_creation_block_reason"] = slot_creation_block_reason(exam)
     return data
 
@@ -99,9 +101,20 @@ def examination(exam_id):
     exam = slot_rules.assigned_examination(exam_id, current_user)
     return jsonify(
         examination=exam_row(exam),
-        criteria=[criterion_json(c) for c in evaluation_rules.sorted_criteria(exam)],
+        criteria=evaluation_rules.cached_rubric(exam)["criteria"],
         slots=[slot_json(s) for s in my_slots_query(exam.id).all()],
     )
+
+
+@examiner_api.post("/examinations/<int:exam_id>/complete")
+def complete_examination(exam_id):
+    exam = slot_rules.assigned_examination(exam_id, current_user)
+    exam_completed = slot_rules.complete_examination(exam, current_user)
+    invalidate_exam(exam.id)
+    message = "Your slots for this examination are marked as completed."
+    if exam_completed:
+        message += " All slots are done, so the examination is now completed."
+    return jsonify(message=message, examination=exam_row(exam))
 
 
 def read_slot(payload):
@@ -193,7 +206,7 @@ def get_evaluation(booking_id):
     return jsonify(
         booking=booking_json(booking),
         examination=exam_json(exam),
-        criteria=[criterion_json(c) for c in evaluation_rules.sorted_criteria(exam)],
+        criteria=evaluation_rules.cached_rubric(exam)["criteria"],
         evaluation=evaluation_json(booking.evaluation),
         block_reason=evaluation_rules.evaluation_block_reason(booking),
     )
