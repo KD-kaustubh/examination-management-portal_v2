@@ -204,6 +204,18 @@ def combine_local(day: date, at: time):
     return datetime.combine(day, at)
 
 
+def id_arg(args, name):
+    """A numeric id from the query string, or None when absent.
+
+    Anything that is not a sensible id (letters, 19+ digits) becomes 0, which
+    matches nothing; SQLite cannot even compare integers that large.
+    """
+    value = (args.get(name) or "").strip()
+    if not value:
+        return None
+    return int(value) if value.isdigit() and len(value) <= 18 else 0
+
+
 def query_text(args, name="q"):
     value = (args.get(name) or "").strip()
     return value or None

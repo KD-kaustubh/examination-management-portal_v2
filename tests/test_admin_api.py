@@ -259,3 +259,18 @@ def test_global_search(client, admin_h, setup_exam, book):
     assert {s["email"] for s in results["students"]} == {"student@example.com", "student2@example.com"}
     assert len(results["bookings"]) == 1
     assert client.get("/api/admin/search?q=a", headers=admin_h).status_code == 400
+
+
+def test_odd_search_input_is_safe(client, admin_h, setup_exam, book):
+    ids = setup_exam(slots=[("examiner", 3, "10:00", 2)])
+    book(ids["slots"][0])
+    huge = "9" * 30
+    for url in (f"/api/admin/bookings?q={huge}", f"/api/admin/bookings?exam_id={huge}",
+                f"/api/admin/slots?examiner_id={huge}", f"/api/admin/examinations?course_id={huge}",
+                "/api/admin/bookings?q=%25", "/api/admin/bookings?q=_", "/api/admin/bookings?q=' OR 1=1 --"):
+        response = client.get(url, headers=admin_h)
+        assert response.status_code == 200, url
+    assert client.get(f"/api/admin/bookings?q={huge}", headers=admin_h).get_json()["bookings"] == []
+    # Typed numbers no longer match hidden booking ids.
+    assert client.get("/api/admin/bookings?q=1234", headers=admin_h).get_json()["bookings"] == []
+    assert client.get(f"/api/admin/examinations/{huge}", headers=admin_h).status_code == 404

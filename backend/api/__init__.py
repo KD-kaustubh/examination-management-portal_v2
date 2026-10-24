@@ -47,3 +47,8 @@ def register_api(app):
         if request.path.startswith("/api/"):
             return jsonify(error=exc.description), exc.code
         return exc
+
+    # <int:id> URLs accept any length, but SQLite cannot compare huge integers.
+    @app.errorhandler(OverflowError)
+    def _huge_id(exc):
+        return jsonify(error="Not found."), 404

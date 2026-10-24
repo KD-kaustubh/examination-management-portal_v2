@@ -67,6 +67,7 @@ from backend.utils import (
     Payload,
     commit_or_error,
     field_error,
+    id_arg,
     like,
     not_found,
     query_text,
@@ -353,8 +354,8 @@ def filtered_examinations(args):
         query = query.filter(Examination.status == args["status"])
     if args.get("exam_type") in EXAM_TYPES:
         query = query.filter(Examination.exam_type == args["exam_type"])
-    if args.get("course_id", "").isdigit():
-        query = query.filter(Examination.course_id == int(args["course_id"]))
+    if id_arg(args, "course_id") is not None:
+        query = query.filter(Examination.course_id == id_arg(args, "course_id"))
     return query
 
 
@@ -667,10 +668,10 @@ def student_active(user_id):
 def list_slots():
     query = ExaminationSlot.query.join(Examination).join(Course).join(User, ExaminationSlot.examiner_id == User.id)
     args = request.args
-    if args.get("exam_id", "").isdigit():
-        query = query.filter(ExaminationSlot.examination_id == int(args["exam_id"]))
-    if args.get("examiner_id", "").isdigit():
-        query = query.filter(ExaminationSlot.examiner_id == int(args["examiner_id"]))
+    if id_arg(args, "exam_id") is not None:
+        query = query.filter(ExaminationSlot.examination_id == id_arg(args, "exam_id"))
+    if id_arg(args, "examiner_id") is not None:
+        query = query.filter(ExaminationSlot.examiner_id == id_arg(args, "examiner_id"))
     if args.get("status") in SLOT_STATUSES:
         query = query.filter(ExaminationSlot.status == args["status"])
     if args.get("date"):
@@ -769,10 +770,10 @@ def list_bookings():
     args = request.args
     if args.get("status") in BOOKING_STATUSES:
         query = query.filter(Booking.status == args["status"])
-    if args.get("exam_id", "").isdigit():
-        query = query.filter(Booking.examination_id == int(args["exam_id"]))
-    if args.get("slot_id", "").isdigit():
-        query = query.filter(Booking.slot_id == int(args["slot_id"]))
+    if id_arg(args, "exam_id") is not None:
+        query = query.filter(Booking.examination_id == id_arg(args, "exam_id"))
+    if id_arg(args, "slot_id") is not None:
+        query = query.filter(Booking.slot_id == id_arg(args, "slot_id"))
     q = query_text(args)
     if q:
         pattern = like(q)
@@ -783,8 +784,6 @@ def list_bookings():
             Examination.name.ilike(pattern, escape="\\"),
             Course.code.ilike(pattern, escape="\\"),
         ]
-        if q.isdigit():
-            filters.append(Booking.id == int(q))
         query = query.filter(or_(*filters))
     bookings = query.order_by(Booking.booked_at.desc(), Booking.id.desc()).limit(page_args(200)).all()
     return jsonify(bookings=[booking_json(b) for b in bookings])

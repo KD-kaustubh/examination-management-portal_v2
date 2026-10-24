@@ -28,7 +28,7 @@ from backend.services import bookings as booking_rules
 from backend.services.evaluations import published_results_query
 from backend.services.windows import bookable_filter, slot_has_started
 from backend.tasks import export_history_csv, queue_task, send_booking_email
-from backend.utils import ApiError, like, not_found, query_text, utcnow
+from backend.utils import ApiError, id_arg, like, not_found, query_text, utcnow
 
 student_api = Blueprint("student", __name__)
 
@@ -70,8 +70,8 @@ def catalog(args):
                     Course.name.ilike(pattern, escape="\\"),
                 )
             )
-        if filters.get("course_id", "").isdigit():
-            query = query.filter(Examination.course_id == int(filters["course_id"]))
+        if id_arg(filters, "course_id") is not None:
+            query = query.filter(Examination.course_id == id_arg(filters, "course_id"))
         if filters.get("exam_type") in EXAM_TYPES:
             query = query.filter(Examination.exam_type == filters["exam_type"])
         if filters.get("status") in VISIBLE_STATUSES:
