@@ -112,7 +112,10 @@ function addMinutes(time, minutes) {
 
 export const ExaminerExamSlots = {
   props: ["id"],
-  data: () => ({ data: null, error: null, editing: null, form: blankSlot(), errors: {}, formError: null, saving: false }),
+  data: () => ({
+    data: null, error: null, editing: null, form: blankSlot(), errors: {}, formError: null, saving: false,
+    split: false, slotMinutes: 30,
+  }),
   created() {
     this.load();
   },
@@ -122,6 +125,11 @@ export const ExaminerExamSlots = {
     },
     canPlan() {
       return this.exam && !this.exam.slot_creation_block_reason;
+    },
+    pieceCount() {
+      const toMin = (t) => (t ? Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5)) : 0);
+      const span = toMin(this.form.end_time) - toMin(this.form.start_time);
+      return this.slotMinutes > 0 && span > 0 ? Math.floor(span / this.slotMinutes) : 0;
     },
     today() {
       const d = new Date();
@@ -144,9 +152,11 @@ export const ExaminerExamSlots = {
         : blankSlot();
       this.errors = {};
       this.formError = null;
+      this.split = false;
+      this.slotMinutes = this.exam.duration_minutes;
     },
     fillEnd() {
-      if (this.form.start_time && !this.form.end_time) {
+      if (this.form.start_time && !this.form.end_time && !this.split) {
         this.form.end_time = addMinutes(this.form.start_time, this.exam.duration_minutes);
       }
     },
@@ -157,9 +167,10 @@ export const ExaminerExamSlots = {
       }
       this.saving = true;
       try {
-        const data = this.editing === "new"
-          ? await api.post(`/examiner/examinations/${this.id}/slots`, this.form)
-          : await api.put(`/examiner/slots/${this.editing}`, this.form);
+        let data;
+        if (this.editing !== "new") data = await api.put(`/examiner/slots/${this.editing}`, this.form);
+        else if (this.split) data = await api.post(`/examiner/examinations/${this.id}/slots/bulk`, { ...this.form, slot_minutes: this.slotMinutes });
+        else data = await api.post(`/examiner/examinations/${this.id}/slots`, this.form);
         notify(data.message);
         this.editing = null;
         this.load();
@@ -250,6 +261,19 @@ export const ExaminerExamSlots = {
           <div class="col-6 col-sm-4"><form-field v-model="form.start_time" label="Start time" name="start_time" type="time" :errors="errors" required :attrs="{ onBlur: fillEnd }"></form-field></div>
           <div class="col-6 col-sm-4"><form-field v-model="form.end_time" label="End time" name="end_time" type="time" :errors="errors" required :attrs="{ min: form.start_time || undefined }"></form-field></div>
         </div>
+        <div v-if="editing === 'new'" class="border rounded p-2 mb-3 bg-body-tertiary">
+          <div class="form-check form-switch">
+            <input id="split" class="form-check-input" type="checkbox" v-model="split">
+            <label class="form-check-label" for="split">Split this time range into several slots</label>
+          </div>
+          <div v-if="split" class="d-flex align-items-center gap-2 mt-2">
+            <label for="slot-minutes" class="small">Each slot</label>
+            <input id="slot-minutes" type="number" class="form-control form-control-sm" style="width: 90px" v-model.number="slotMinutes"
+                   :min="exam?.duration_minutes" max="1440" step="1" required>
+            <span class="small">minutes · {{ pieceCount }} slot(s){{ pieceCount > 48 ? ' (max 48)' : '' }}</span>
+          </div>
+          <div v-if="split" class="form-text">Leftover time shorter than one slot is skipped. If any slot clashes, none are created.</div>
+        </div>
         <form-field v-model="form.capacity" label="Maximum student capacity" name="capacity" type="number" :errors="errors" required :attrs="{ min: 1, max: 500, step: 1 }"></form-field>
         <form-field v-model="form.meeting_link" label="Meeting link (optional)" name="meeting_link" type="url" :errors="errors" placeholder="https://meet.google.com/…" :attrs="{ maxlength: 500 }"></form-field>
         <form-field v-model="form.notes" label="Notes (optional)" name="notes" type="textarea" :rows="2" :errors="errors" :attrs="{ maxlength: 1000 }"></form-field>
@@ -257,7 +281,7 @@ export const ExaminerExamSlots = {
       </form>
       <template #footer>
         <button class="btn btn-secondary" @click="editing = null">Cancel</button>
-        <button class="btn btn-primary" form="slot-form" :disabled="saving">{{ saving ? 'Saving…' : 'Save slot' }}</button>
+        <button class="btn btn-primary" form="slot-form" :disabled="saving">{{ saving ? 'Saving…' : (split ? 'Create slots' : 'Save slot') }}</button>
       </template>
     </modal-dialog>
   </div>`,

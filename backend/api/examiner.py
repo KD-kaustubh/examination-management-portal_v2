@@ -142,6 +142,20 @@ def create_slot(exam_id):
     return jsonify(message="Slot created.", slot=slot_json(slot)), 201
 
 
+@examiner_api.post("/examinations/<int:exam_id>/slots/bulk")
+def create_slot_series(exam_id):
+    exam = slot_rules.assigned_examination(exam_id, current_user)
+    reason = slot_creation_block_reason(exam)
+    if reason:
+        raise ApiError(reason, 409)
+    payload = Payload(request.get_json(silent=True))
+    slot_minutes = payload.number("slot_minutes", integer=True, min_value=1, max_value=24 * 60) or exam.duration_minutes
+    values = read_slot(payload)
+    slots = slot_rules.create_slot_series(exam, current_user.id, values, slot_minutes)
+    invalidate_exam(exam.id)
+    return jsonify(message=f"{len(slots)} slots created.", slots=[slot_json(s) for s in slots]), 201
+
+
 @examiner_api.put("/slots/<int:slot_id>")
 def update_slot(slot_id):
     slot = slot_rules.own_slot(slot_id, current_user)

@@ -255,3 +255,33 @@ def test_cannot_mark_absent_before_slot_starts(client, examiner_h, setup_exam, b
     booking_id = book(ids["slots"][0])
     response = client.post(f"/api/examiner/bookings/{booking_id}/absent", headers=examiner_h, json={"remarks": "x"})
     assert response.status_code == 409
+
+
+def test_split_into_slots(app, client, examiner_h, setup_exam):
+    ids = setup_exam(status="slot_creation", duration=30)
+    url = f"/api/examiner/examinations/{ids['exam']}/slots/bulk"
+    response = client.post(url, headers=examiner_h, json=slot_payload(start="10:00", end="11:40", slot_minutes=30))
+    assert response.status_code == 201
+    slots = response.get_json()["slots"]
+    # 100 minutes -> three 30-minute slots, the 10 leftover minutes are skipped.
+    assert [(s["start_time"], s["end_time"]) for s in slots] == [("10:00", "10:30"), ("10:30", "11:00"), ("11:00", "11:30")]
+
+
+def test_split_is_all_or_nothing(app, client, examiner_h, setup_exam):
+    ids = setup_exam(status="slot_creation", duration=30)
+    single = f"/api/examiner/examinations/{ids['exam']}/slots"
+    client.post(single, headers=examiner_h, json=slot_payload(start="11:00", end="11:30"))
+    response = client.post(f"{single}/bulk", headers=examiner_h, json=slot_payload(start="10:00", end="12:00", slot_minutes=30))
+    assert response.status_code == 400
+    assert response.get_json()["error"].startswith("Slot 11:00-11:30")
+    with app.app_context():
+        assert ExaminationSlot.query.count() == 1
+
+
+def test_split_limits(client, examiner_h, setup_exam):
+    ids = setup_exam(status="slot_creation", duration=15)
+    url = f"/api/examiner/examinations/{ids['exam']}/slots/bulk"
+    too_many = client.post(url, headers=examiner_h, json=slot_payload(start="00:00", end="23:59", slot_minutes=15))
+    assert "at most 48" in too_many.get_json()["errors"]["end_time"]
+    too_short = client.post(url, headers=examiner_h, json=slot_payload(start="10:00", end="11:00", slot_minutes=10))
+    assert "at least 15 minutes" in too_short.get_json()["errors"]["slot_minutes"]

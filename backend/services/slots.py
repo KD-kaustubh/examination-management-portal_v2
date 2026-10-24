@@ -3,7 +3,7 @@
 Slot dates and times are local (IST by default) wall-clock values.
 """
 
-from datetime import datetime
+from datetime import datetime, time
 
 from backend.models import (
     BOOKING_CANCELLED,
@@ -131,6 +131,52 @@ def save_slot(exam, slot, examiner_id, values, admin=False):
     slot.refresh_status()
     commit_or_error("Could not save the slot")
     return slot
+
+
+MAX_SERIES_SLOTS = 48
+
+
+def split_times(start, end, minutes):
+    """Back-to-back (start, end) pieces; leftover time shorter than one piece is skipped."""
+    pieces = []
+    begin = start.hour * 60 + start.minute
+    finish = end.hour * 60 + end.minute
+    while begin + minutes <= finish:
+        pieces.append((time(begin // 60, begin % 60), time((begin + minutes) // 60, (begin + minutes) % 60)))
+        begin += minutes
+    return pieces
+
+
+def create_slot_series(exam, examiner_id, values, slot_minutes):
+    """Split one time range into slots. All of them are created, or none."""
+    if slot_minutes < exam.duration_minutes:
+        raise field_error(
+            "slot_minutes", f"Each slot must be at least {exam.duration_minutes} minutes (the examination duration)."
+        )
+    pieces = split_times(values["start_time"], values["end_time"], slot_minutes)
+    if not pieces:
+        raise field_error("end_time", f"The time range is shorter than one {slot_minutes}-minute slot.")
+    if len(pieces) > MAX_SERIES_SLOTS:
+        raise field_error("end_time", f"That makes {len(pieces)} slots; at most {MAX_SERIES_SLOTS} can be created at once.")
+
+    for start, end in pieces:
+        try:
+            validate_slot(exam, ExaminationSlot(), examiner_id, {**values, "start_time": start, "end_time": end})
+        except ApiError as exc:
+            problem = next(iter(exc.errors.values()), exc.message)
+            raise ApiError(f"Slot {start:%H:%M}-{end:%H:%M}: {problem} No slots were created.", 400, exc.errors)
+
+    slots = []
+    for start, end in pieces:
+        slot = ExaminationSlot(
+            examination_id=exam.id, examiner_id=examiner_id, exam_date=values["exam_date"], start_time=start,
+            end_time=end, capacity=values["capacity"], meeting_link=values.get("meeting_link"),
+            notes=values.get("notes"), status=SLOT_AVAILABLE,
+        )
+        db.session.add(slot)
+        slots.append(slot)
+    commit_or_error("Could not create the slots")
+    return slots
 
 
 def examiner_edit_block_reason(slot):
