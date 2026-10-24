@@ -209,7 +209,7 @@ export const AdminBookings = {
       }
     },
     async cancel(booking) {
-      if (!confirm(`Cancel booking #${booking.id} for ${booking.student.name}?`)) return;
+      if (!confirm(`Cancel ${booking.student.name}'s booking for ${booking.exam.name}?`)) return;
       try {
         notify((await api.post(`/admin/bookings/${booking.id}/cancel`)).message);
         this.load();
@@ -230,7 +230,7 @@ export const AdminBookings = {
       <div class="col-12 col-md-2"><button class="btn btn-outline-primary w-100">Search</button></div>
     </form>
     <div v-if="filters.slot_id" class="alert alert-info py-2 d-flex justify-content-between align-items-center">
-      Showing bookings of slot #{{ filters.slot_id }}
+      Showing the bookings of one slot
       <router-link to="/admin/bookings" class="btn btn-sm btn-outline-secondary">Show all</router-link>
     </div>
     <error-alert :error="error"></error-alert>
@@ -238,10 +238,10 @@ export const AdminBookings = {
     <empty-state v-else-if="!bookings.length" text="No bookings match."></empty-state>
     <div v-else class="table-responsive bg-white border rounded">
       <table class="table table-hover align-middle mb-0">
-        <thead class="table-light"><tr><th>#</th><th>Student</th><th>Examination</th><th>Slot</th><th>Examiner</th><th>Evaluation</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+        <thead class="table-light"><tr><th>S.No</th><th>Student</th><th>Examination</th><th>Slot</th><th>Examiner</th><th>Evaluation</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
         <tbody>
-          <tr v-for="b in bookings" :key="b.id">
-            <td class="text-secondary">{{ b.id }}</td>
+          <tr v-for="(b, i) in bookings" :key="b.id">
+            <td class="text-secondary">{{ i + 1 }}</td>
             <td><router-link :to="'/admin/students/' + b.student.id">{{ b.student.name }}</router-link><div class="small text-secondary">{{ b.student.email }}</div></td>
             <td>{{ b.exam.name }}<div class="small text-secondary">{{ b.exam.course_code }}</div></td>
             <td class="small text-nowrap">{{ $f.fmtSlot(b.slot) }}<div v-if="b.rescheduled_at" class="text-info-emphasis">rescheduled</div></td>
@@ -260,7 +260,7 @@ export const AdminBookings = {
     </div>
 
     <modal-dialog :show="Boolean(moving)" title="Reschedule booking" size="lg" @close="moving = null">
-      <p v-if="moving" class="small">#{{ moving.id }} · <strong>{{ moving.student.name }}</strong> · {{ moving.exam.name }}<br>
+      <p v-if="moving" class="small"><strong>{{ moving.student.name }}</strong> · {{ moving.exam.name }}<br>
         Current slot: {{ $f.fmtSlot(moving.slot) }} with {{ moving.slot.examiner.name }}</p>
       <error-alert :error="moveError"></error-alert>
       <empty-state v-if="!options.length" text="No other slot of this examination has free seats."></empty-state>

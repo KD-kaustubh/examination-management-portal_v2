@@ -213,10 +213,10 @@ export const AdminStudents = {
     <empty-state v-else-if="!students.length" text="No students found."></empty-state>
     <div v-else class="table-responsive bg-white border rounded">
       <table class="table table-hover align-middle mb-0">
-        <thead class="table-light"><tr><th>ID</th><th>Student</th><th class="d-none d-md-table-cell">Programme</th><th>Bookings</th><th class="d-none d-md-table-cell">Registered</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+        <thead class="table-light"><tr><th>S.No</th><th>Student</th><th class="d-none d-md-table-cell">Programme</th><th>Bookings</th><th class="d-none d-md-table-cell">Registered</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
         <tbody>
-          <tr v-for="s in students" :key="s.id">
-            <td class="text-secondary">{{ s.id }}</td>
+          <tr v-for="(s, i) in students" :key="s.id">
+            <td class="text-secondary">{{ i + 1 }}</td>
             <td><router-link :to="'/admin/students/' + s.id" class="fw-semibold">{{ s.name }}</router-link><div class="small text-secondary">{{ s.email }}</div></td>
             <td class="d-none d-md-table-cell">{{ s.department || '—' }}</td>
             <td>{{ s.bookings }}</td>
@@ -250,9 +250,9 @@ export const AdminStudentDetail = {
       <empty-state v-if="!data.bookings.length" text="No bookings yet."></empty-state>
       <div v-else class="table-responsive bg-white border rounded">
         <table class="table align-middle mb-0">
-          <thead class="table-light"><tr><th>Booking</th><th>Examination</th><th>Slot</th><th>Examiner</th><th>Marks</th><th>Status</th></tr></thead>
-          <tbody><tr v-for="b in data.bookings" :key="b.id">
-            <td><router-link :to="{ path: '/admin/bookings', query: { q: String(b.id) } }">#{{ b.id }}</router-link></td>
+          <thead class="table-light"><tr><th>S.No</th><th>Examination</th><th>Slot</th><th>Examiner</th><th>Marks</th><th>Status</th></tr></thead>
+          <tbody><tr v-for="(b, i) in data.bookings" :key="b.id">
+            <td class="text-secondary">{{ i + 1 }}</td>
             <td>{{ b.exam.name }}<div class="small text-secondary">{{ b.exam.course_code }}</div></td>
             <td class="small">{{ $f.fmtSlot(b.slot) }}</td><td>{{ b.slot.examiner.name }}</td>
             <td>{{ b.evaluation && b.evaluation.total_marks !== null ? $f.fmtMarks(b.evaluation.total_marks) + ' / ' + b.exam.maximum_marks : '—' }}

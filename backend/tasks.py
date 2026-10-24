@@ -368,8 +368,7 @@ def send_booking_email(booking_id, kind):
     notice(
         booking.student.email, f"{subject}: {exam.name}", subject, [f"Hi {booking.student.name}. {intro}"],
         rows=[("Examination", f"{exam.name} ({exam.course.code})"), ("When", slot_when(slot)),
-              ("Examiner", proctor_label(slot.examiner)), ("Meeting link", slot.meeting_link or "Will be shared by the examiner"),
-              ("Booking ID", f"#{booking.id}")],
+              ("Examiner", proctor_label(slot.examiner)), ("Meeting link", slot.meeting_link or "Will be shared by the examiner")],
         link=app_url("/student/bookings"),
     )
     return True

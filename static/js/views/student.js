@@ -323,7 +323,7 @@ export const StudentBookings = {
         <div v-for="b in data.upcoming" :key="b.id" class="col-md-6">
           <div class="card h-100"><div class="card-body">
             <div class="d-flex justify-content-between"><span class="fw-semibold">{{ b.exam.name }}</span><status-badge :status="b.status"></status-badge></div>
-            <div class="small text-secondary">{{ b.exam.course_code }} · {{ b.exam.exam_type_label }} · Booking #{{ b.id }}</div>
+            <div class="small text-secondary">{{ b.exam.course_code }} · {{ b.exam.exam_type_label }}</div>
             <div class="mt-2">{{ $f.fmtSlot(b.slot) }} {{ $f.TZ }}</div>
             <div class="small">Examiner: {{ $f.examinerLabel(b.slot.examiner) }}</div>
             <a v-if="b.slot.meeting_link" class="small" :href="b.slot.meeting_link" target="_blank" rel="noopener">{{ b.slot.meeting_link }}</a>

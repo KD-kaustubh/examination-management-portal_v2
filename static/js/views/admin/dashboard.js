@@ -225,7 +225,7 @@ export const AdminSearch = {
         <div class="card h-100"><div class="card-header bg-white fw-semibold">Bookings ({{ results.bookings.length }})</div>
           <ul class="list-group list-group-flush">
             <li v-for="b in results.bookings" :key="b.id" class="list-group-item d-flex justify-content-between">
-              <span>#{{ b.id }} {{ b.student.name }} · {{ b.exam.name }} <span class="text-secondary small">{{ $f.fmtSlot(b.slot) }}</span></span>
+              <span>{{ b.student.name }} · {{ b.exam.name }} <span class="text-secondary small">{{ $f.fmtSlot(b.slot) }}</span></span>
               <status-badge :status="b.status"></status-badge>
             </li>
             <li v-if="!results.bookings.length" class="list-group-item text-secondary small">No bookings.</li>
