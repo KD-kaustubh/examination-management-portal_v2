@@ -6,7 +6,7 @@ from backend.api import register_api
 from backend.auth import jwt
 from backend.cache import init_cache
 from backend.celery_app import celery_init_app
-from backend.db_init import create_tables, init_db_command, run_job_command, seed_demo_command
+from backend.db_init import create_tables, init_db_command, run_job_command
 from backend.models import db
 from config import Config
 
@@ -42,7 +42,7 @@ def create_app(config_class=Config):
         response.headers["Cache-Control"] = "no-cache"
         return response
 
-    for command in (init_db_command, seed_demo_command, run_job_command):
+    for command in (init_db_command, run_job_command):
         app.cli.add_command(command)
 
     # Only creates missing tables; never drops data. Admin seeding is done

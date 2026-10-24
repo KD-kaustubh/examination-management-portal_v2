@@ -107,7 +107,7 @@ config.py               Config and TestConfig (all settings from .env)
 celery_worker.py        Celery entry point (worker and beat)
 backend/
   models.py             SQLAlchemy models, constraints and integrity checks
-  db_init.py            create tables, seed the single Admin, `seed-demo`, `run-job`
+  db_init.py            create tables, seed the single Admin, `run-job`
   auth.py               JWT setup and role_required
   cache.py              Redis cache helpers and token blocklist
   celery_app.py         Celery configuration and beat schedule
@@ -168,20 +168,16 @@ releases). Both accept SMTP on `localhost:1025`; open the inbox at
 
 ```powershell
 python -m flask init-db      # creates tables and the single Admin from .env
-python -m flask seed-demo    # optional: sample courses, examiners, students, results
 ```
 
-The database is created from the model code; nothing is created by hand. V2
-changed the schema, so **back up and delete an old V1 `instance/emp.sqlite3`**
-before running `init-db` (there is no migration tool).
+The database is created from the model code; nothing is created by hand.
+There is no migration tool, so a schema change means backing up and
+recreating `instance/emp.sqlite3`.
 
-Demo accounts from `seed-demo`: examiners `meera@emp.local`, `arjun@emp.local`,
-`kavya@emp.local` (password `examiner123`); students `aarav@student.local`,
-`diya@student.local`, `rohan@student.local`, `ananya@student.local`,
-`vihaan@student.local`, `isha@student.local` (password `student123`). The
-demo examinations cover every stage: booking open (MAD2), slot creation open
-(MAD1), closed with pending evaluations (PDSA), completed with published
-results (DBMS) and a draft.
+The local `instance/emp.sqlite3` already holds the demo data (courses,
+examiners, students, bookings and results covering every examination stage),
+so `flask run` opens straight into it. The database, its backups, demo
+credentials and the demo seeding script are kept out of Git.
 
 ### 5. Run (four terminals)
 

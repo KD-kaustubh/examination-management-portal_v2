@@ -131,18 +131,6 @@ def test_beat_schedule(app):
     assert schedule["monthly-examination-report"]["schedule"].day_of_month == {1}
 
 
-def test_seed_demo_command(app, monkeypatch):
-    monkeypatch.setenv("ADMIN_EMAIL", "admin@example.com")
-    monkeypatch.setenv("ADMIN_PASSWORD", "admin-password")
-    result = app.test_cli_runner().invoke(args=["seed-demo"])
-    assert result.exit_code == 0, result.output
-    with app.app_context():
-        assert User.query.filter_by(role="examiner").count() == 3
-        assert Evaluation.query.filter_by(status="published").count() == 4
-    again = app.test_cli_runner().invoke(args=["seed-demo"])
-    assert again.exit_code != 0
-
-
 def test_reminder_window_uses_local_dates(app):
     with app.app_context():
         assert tasks.next_month(date(2026, 2, 1)) - timedelta(days=1) == date(2026, 2, 28)
