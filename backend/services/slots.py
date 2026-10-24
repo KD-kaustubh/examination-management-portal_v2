@@ -3,6 +3,8 @@
 Slot dates and times are local (IST by default) wall-clock values.
 """
 
+from datetime import datetime
+
 from backend.models import (
     BOOKING_CANCELLED,
     BOOKING_COMPLETED,
@@ -18,7 +20,7 @@ from backend.models import (
     utcnow,
 )
 from backend.services.windows import slot_creation_block_reason, slot_has_started
-from backend.utils import ApiError, commit_or_error, field_error, not_found, now_local
+from backend.utils import ApiError, commit_or_error, display_local, field_error, not_found, now_local, utc_to_local
 
 CLOSED_SLOT_STATUSES = (SLOT_CANCELLED, SLOT_COMPLETED)
 
@@ -85,6 +87,9 @@ def validate_slot(exam, slot, examiner_id, values, admin=False):
             errors["exam_date"] = "Choose today or a future date."
         elif exam_date == local_now.date() and start < local_now.time().replace(second=0, microsecond=0):
             errors["start_time"] = "For today, choose a start time that has not passed yet."
+        # Otherwise no student could ever book it.
+        elif exam.booking_start is not None and datetime.combine(exam_date, start) < utc_to_local(exam.booking_start):
+            errors["exam_date"] = f"Slots must start after booking opens ({display_local(exam.booking_start)})."
     if end <= start:
         errors["end_time"] = "End time must be after the start time."
     elif minutes_between(start, end) < exam.duration_minutes:

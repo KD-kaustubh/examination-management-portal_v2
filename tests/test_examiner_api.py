@@ -227,3 +227,10 @@ def test_cannot_complete_examination_before_slots_happen(client, examiner_h, set
     ids = setup_exam(status="booking_open", slots=[("examiner", 3, "10:00", 3)])
     response = client.post(f"/api/examiner/examinations/{ids['exam']}/complete", headers=examiner_h)
     assert "not taken place yet" in response.get_json()["error"]
+
+
+def test_slot_must_start_after_booking_opens(client, examiner_h, setup_exam):
+    ids = setup_exam(status="slot_creation")  # booking opens in ~25 hours
+    tomorrow_early = client.post(f"/api/examiner/examinations/{ids['exam']}/slots", headers=examiner_h,
+                                 json=slot_payload(day_offset=1, start="00:00", end="00:30"))
+    assert "after booking opens" in tomorrow_early.get_json()["errors"]["exam_date"]
