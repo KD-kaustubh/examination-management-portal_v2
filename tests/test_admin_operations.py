@@ -116,3 +116,22 @@ def test_cannot_publish_while_booking_open(client, admin_h, setup_exam):
     ids = setup_exam(status="booking_open")
     response = client.post(f"/api/admin/examinations/{ids['exam']}/publish", headers=admin_h)
     assert "Close booking" in response.get_json()["error"]
+
+
+def test_reschedule_refused_once_slot_started(client, admin_h, setup_exam, book):
+    ids = setup_exam(status="closed", slots=[("examiner", -1, "10:00", 2), ("examiner2", 3, "10:00", 2)])
+    booking_id = book(ids["slots"][0])
+    response = client.post(f"/api/admin/bookings/{booking_id}/reschedule", headers=admin_h, json={"slot_id": ids["slots"][1]})
+    assert "already started" in response.get_json()["error"]
+
+
+def test_reassign_refused_with_draft_evaluation(app, client, admin_h, users, setup_exam, book):
+    ids = setup_exam(slots=[("examiner", 3, "10:00", 2)])
+    booking_id = book(ids["slots"][0])
+    with app.app_context():
+        db.session.add(Evaluation(booking_id=booking_id))
+        db.session.commit()
+    response = client.post(f"/api/admin/slots/{ids['slots'][0]}/reassign", headers=admin_h,
+                           json={"examiner_id": users["examiner2"]})
+    assert response.status_code == 409
+    assert "Evaluation has started" in response.get_json()["error"]

@@ -118,6 +118,8 @@ def reschedule_block_reason(booking, target):
         return "Only active (booked) bookings can be rescheduled."
     if booking.evaluation is not None:
         return "This student's evaluation has already started, so the booking cannot be moved."
+    if slot_has_started(booking.slot):
+        return "This booking's slot has already started, so it cannot be moved."
     if target is None or target.examination_id != booking.examination_id:
         return "Choose a slot of the same examination."
     if target.id == booking.slot_id:

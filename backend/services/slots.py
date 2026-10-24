@@ -242,21 +242,17 @@ def reassign_slot(slot, examiner):
         raise ApiError(f"{slot.status.capitalize()} slots cannot be reassigned.", 409)
     if not is_assigned(slot.examination, examiner):
         raise field_error("examiner_id", "Assign that examiner to this examination first.")
-    submitted = (
+    evaluated = (
         Evaluation.query.join(Booking, Evaluation.booking_id == Booking.id)
-        .filter(Booking.slot_id == slot.id, Evaluation.status != "draft")
+        .filter(Booking.slot_id == slot.id)
         .count()
     )
-    if submitted:
-        raise ApiError("Students in this slot have submitted evaluations, so it cannot be reassigned.", 409)
+    if evaluated:
+        raise ApiError("Evaluation has started in this slot, so its examiner cannot change.", 409)
     overlap = find_overlap(examiner.id, slot.exam_date, slot.start_time, slot.end_time, exclude_id=slot.id)
     if overlap is not None:
         raise field_error("examiner_id", overlap_message(overlap, "the examiner's"))
     slot.examiner_id = examiner.id
-    # Drafts move with the students; the new examiner finishes them.
-    for booking in slot.bookings:
-        if booking.evaluation is not None:
-            booking.evaluation.examiner_id = examiner.id
     slot.updated_at = utcnow()
     commit_or_error("Could not reassign the slot")
     return slot
