@@ -135,3 +135,18 @@ def test_reassign_refused_with_draft_evaluation(app, client, admin_h, users, set
                            json={"examiner_id": users["examiner2"]})
     assert response.status_code == 409
     assert "Evaluation has started" in response.get_json()["error"]
+
+
+def test_result_statistics(client, admin_h, examiner_h, setup_exam, book):
+    ids = setup_exam(status="closed", slots=[("examiner", -1, "10:00", 2)], maximum_marks=50)
+    concepts, communication = ids["criteria"]
+    bookings = [book(ids["slots"][0], "student"), book(ids["slots"][0], "student2")]
+    url = f"/api/admin/examinations/{ids['exam']}/results"
+    assert client.get(url, headers=admin_h).get_json()["stats"]["evaluated"] == 0
+
+    # 10/10*60% + 5/5*40% of 50 = 50, and the other student is absent.
+    client.put(f"/api/examiner/bookings/{bookings[0]}/evaluation", headers=examiner_h,
+               json={"scores": {str(concepts): 10, str(communication): 5}, "submit": True})
+    client.post(f"/api/examiner/bookings/{bookings[1]}/absent", headers=examiner_h, json={})
+    stats = client.get(url, headers=admin_h).get_json()["stats"]
+    assert stats == {"evaluated": 2, "absent": 1, "average": 50, "highest": 50, "lowest": 50, "average_percent": 100.0}

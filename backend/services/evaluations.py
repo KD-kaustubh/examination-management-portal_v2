@@ -281,6 +281,22 @@ def progress_counts(exam, bookings):
     return counts
 
 
+def result_stats(exam, bookings):
+    """Marks summary of the submitted evaluations; absent students are counted, not averaged."""
+    done = [b.evaluation for b in bookings
+            if b.evaluation is not None and b.evaluation.status in LOCKED_EVALUATION_STATUSES]
+    marks = [e.total_marks for e in done if not e.is_absent]
+    average = round(sum(marks) / len(marks), 2) if marks else None
+    return {
+        "evaluated": len(done),
+        "absent": sum(1 for e in done if e.is_absent),
+        "average": average,
+        "highest": max(marks) if marks else None,
+        "lowest": min(marks) if marks else None,
+        "average_percent": round(average / exam.maximum_marks * 100, 1) if marks else None,
+    }
+
+
 def publish_results(exam):
     # Recheck everything here; the button being visible proves nothing.
     bookings = eligible_bookings(exam)

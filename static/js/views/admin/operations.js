@@ -327,6 +327,13 @@ export const AdminExamResults = {
         <div class="col-6 col-md"><stat-card label="Not started" :value="data.counts.not_started" tone="warning"></stat-card></div>
         <div class="col-6 col-md"><stat-card label="Cancelled" :value="data.counts.cancelled" tone="secondary"></stat-card></div>
       </div>
+      <div v-if="data.stats.evaluated" class="row g-3 mb-3">
+        <div class="col-6 col-md-3"><stat-card label="Average" :value="data.stats.average === null ? '—' : $f.fmtMarks(data.stats.average)"
+             :hint="data.stats.average_percent === null ? 'no students present' : data.stats.average_percent + '% of ' + data.examination.maximum_marks" tone="primary"></stat-card></div>
+        <div class="col-6 col-md-3"><stat-card label="Highest" :value="data.stats.highest === null ? '—' : $f.fmtMarks(data.stats.highest)" tone="success"></stat-card></div>
+        <div class="col-6 col-md-3"><stat-card label="Lowest" :value="data.stats.lowest === null ? '—' : $f.fmtMarks(data.stats.lowest)" tone="warning"></stat-card></div>
+        <div class="col-6 col-md-3"><stat-card label="Absent" :value="data.stats.absent" tone="danger"></stat-card></div>
+      </div>
       <empty-state v-if="!data.bookings.length" text="No bookings for this examination."></empty-state>
       <div v-else class="table-responsive bg-white border rounded">
         <table class="table align-middle mb-0">

@@ -844,6 +844,7 @@ def exam_results(exam_id):
     return jsonify(
         examination=exam_json(exam),
         counts=evaluation_rules.progress_counts(exam, bookings),
+        stats=evaluation_rules.result_stats(exam, bookings),
         block_reason=evaluation_rules.publication_block_reason(exam, bookings),
         bookings=[booking_json(b, evaluation=True) for b in bookings],
     )
