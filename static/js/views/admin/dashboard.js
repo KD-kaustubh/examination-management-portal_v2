@@ -97,6 +97,10 @@ export const AdminDashboard = {
     sendReminders() {
       this.run("reminders", () => api.post("/admin/jobs/reminders"));
     },
+    printReport() {
+      // The preview iframe is same-origin (srcdoc), so it can open the Print dialog itself.
+      this.$refs.reportFrame?.contentWindow?.print();
+    },
     async previewReport() {
       try {
         this.report = await api.get(`/admin/reports/monthly${qs({ month: this.reportMonth })}`);
@@ -155,7 +159,11 @@ export const AdminDashboard = {
     </template>
 
     <modal-dialog :show="Boolean(report)" :title="'Monthly report – ' + (report?.month || '')" size="xl" @close="report = null">
-      <iframe v-if="report" class="w-100 border-0" style="height: 70vh" :srcdoc="report.html" title="Monthly report preview"></iframe>
+      <iframe v-if="report" ref="reportFrame" class="w-100 border-0" style="height: 70vh" :srcdoc="report.html" title="Monthly report preview"></iframe>
+      <template #footer>
+        <button class="btn btn-secondary" @click="report = null">Close</button>
+        <button class="btn btn-primary" @click="printReport">Print / Save as PDF</button>
+      </template>
     </modal-dialog>
   </div>`,
 };
