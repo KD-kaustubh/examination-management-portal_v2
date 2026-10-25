@@ -34,6 +34,9 @@ class Config:
     REMINDER_HOUR = int(os.environ.get("REMINDER_HOUR", "18"))
     REMINDER_MINUTE = int(os.environ.get("REMINDER_MINUTE", "0"))
 
+    # Create the single Admin from ADMIN_EMAIL / ADMIN_PASSWORD on startup if none exists.
+    AUTO_CREATE_ADMIN = True
+
     APP_BASE_URL = os.environ.get("APP_BASE_URL", "http://127.0.0.1:5000")
 
     # Email (MailHog/Mailpit listens on 1025 by default).
@@ -57,3 +60,4 @@ class TestConfig(Config):
     CELERY_RESULT_BACKEND = "cache+memory://"
     CELERY_TASK_ALWAYS_EAGER = True
     MAIL_SUPPRESS_SEND = True
+    AUTO_CREATE_ADMIN = False

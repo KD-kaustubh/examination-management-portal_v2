@@ -4,6 +4,7 @@ Safe to rerun: only missing tables are created and an existing Admin is
 never modified.
 """
 
+import logging
 import os
 
 import click
@@ -11,6 +12,8 @@ from flask.cli import with_appcontext
 
 # Importing models registers every table on db.metadata before create_all().
 from backend.models import ROLE_ADMIN, User, db
+
+log = logging.getLogger(__name__)
 
 MIN_ADMIN_PASSWORD_LENGTH = 8
 
@@ -53,6 +56,22 @@ def init_db():
     db.session.add(admin)
     db.session.commit()
     return admin, True
+
+
+def ensure_admin():
+    """Create the Admin from .env when none exists yet (called on every app start).
+
+    Does nothing when an Admin already exists or the credentials are not set.
+    """
+    if User.query.filter_by(role=ROLE_ADMIN).first() is not None:
+        return None
+    try:
+        admin, _ = init_db()
+    except InitializationError as exc:
+        log.warning("No Admin account yet: %s", exc)
+        return None
+    log.info("Created the Admin account %s.", admin.email)
+    return admin
 
 
 @click.command("init-db")

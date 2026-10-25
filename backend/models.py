@@ -136,6 +136,12 @@ class User(db.Model):
     def validate_integrity(self, session):
         if self.role == ROLE_EXAMINER and self.proctor_id is None:
             self.proctor_id = new_proctor_id(session)
+        if self.role == ROLE_ADMIN:
+            with session.no_autoflush:
+                other = session.query(User.id).filter(User.role == ROLE_ADMIN, User.id != self.id).first()
+            pending = [u for u in session.new if isinstance(u, User) and u is not self and u.role == ROLE_ADMIN]
+            if other is not None or pending:
+                raise ValueError("Only one Admin account can exist.")
 
     def set_password(self, password):
         if not password:

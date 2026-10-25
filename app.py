@@ -6,7 +6,7 @@ from backend.api import register_api
 from backend.auth import jwt
 from backend.cache import init_cache
 from backend.celery_app import celery_init_app
-from backend.db_init import create_tables, init_db_command, run_job_command
+from backend.db_init import create_tables, ensure_admin, init_db_command, run_job_command
 from backend.models import db
 from config import Config
 
@@ -45,10 +45,12 @@ def create_app(config_class=Config):
     for command in (init_db_command, run_job_command):
         app.cli.add_command(command)
 
-    # Only creates missing tables; never drops data. Admin seeding is done
-    # explicitly with `flask init-db`.
+    # Only creates missing tables; never drops data. The single Admin is then
+    # created from .env if it does not exist yet (`flask init-db` does the same).
     with app.app_context():
         create_tables()
+        if app.config["AUTO_CREATE_ADMIN"]:
+            ensure_admin()
 
     return app
 

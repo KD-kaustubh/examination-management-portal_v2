@@ -1,7 +1,9 @@
 import pytest
 
-from backend.db_init import InitializationError, init_db
+from app import create_app
+from backend.db_init import InitializationError, ensure_admin, init_db
 from backend.models import User
+from config import TestConfig
 
 
 @pytest.fixture
@@ -74,3 +76,32 @@ def test_cli_command_reports_missing_credentials(app, monkeypatch):
     result = app.test_cli_runner().invoke(args=["init-db"])
     assert result.exit_code != 0
     assert "ADMIN_EMAIL" in result.output
+
+
+class AutoAdminConfig(TestConfig):
+    AUTO_CREATE_ADMIN = True
+
+
+def test_admin_created_on_startup_once(admin_env):
+    app = create_app(AutoAdminConfig)
+    with app.app_context():
+        # A fresh in-memory database gets the Admin as soon as the app starts...
+        assert [u.email for u in User.query.filter_by(role="admin")] == ["admin@example.com"]
+        # ...and starting again (as every Flask/Celery process does) never adds another.
+        ensure_admin()
+        assert User.query.filter_by(role="admin").count() == 1
+
+
+def test_startup_without_credentials_still_works(monkeypatch):
+    monkeypatch.delenv("ADMIN_EMAIL", raising=False)
+    monkeypatch.delenv("ADMIN_PASSWORD", raising=False)
+    app = create_app(AutoAdminConfig)
+    with app.app_context():
+        assert User.query.count() == 0
+
+
+def test_only_one_admin_can_exist(db, admin_env):
+    init_db()
+    db.session.add(User(name="Second", email="second@example.com", password="pw123456", role="admin"))
+    with pytest.raises(ValueError, match="Only one Admin"):
+        db.session.commit()
