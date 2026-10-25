@@ -7,7 +7,7 @@ from kombu.exceptions import OperationalError
 
 from backend import tasks
 from backend.cache import Cache, MemoryStore, cached, get_cache, invalidate_exam, schedule_key
-from backend.models import Booking, Evaluation, User, db, utcnow
+from backend.models import Booking, Evaluation, db, utcnow
 
 
 def test_memory_store_expiry():

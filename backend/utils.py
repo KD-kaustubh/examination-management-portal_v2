@@ -7,7 +7,7 @@ HTML datetime-local input), and slot dates/times are local values already.
 
 import math
 import re
-from datetime import date, datetime, time, timedelta
+from datetime import datetime, timedelta
 
 from flask import current_app
 from sqlalchemy.exc import IntegrityError
@@ -217,10 +217,6 @@ def commit_or_error(message):
 
 def field_error(name, message, status=400):
     return ApiError(message, status, {name: message})
-
-
-def combine_local(day: date, at: time):
-    return datetime.combine(day, at)
 
 
 def id_arg(args, name):

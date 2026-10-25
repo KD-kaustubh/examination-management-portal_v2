@@ -182,7 +182,17 @@ examiners, students, bookings and results covering every examination stage),
 so `flask run` opens straight into it. The database, its backups, demo
 credentials and the demo seeding script are kept out of Git.
 
-### 5. Run (four terminals)
+### 5. Run
+
+One command opens everything (Redis monitor, Mailpit, Flask, Celery worker
+and beat) in separate Windows Terminal tabs, then opens the app and the inbox;
+see the comments at the top of the script for the viva walkthrough:
+
+```bash
+./start_viva.sh            # Git Bash; from PowerShell: bash start_viva.sh
+```
+
+Or start each part yourself in its own terminal:
 
 ```powershell
 python -m flask run                                              # http://127.0.0.1:5000

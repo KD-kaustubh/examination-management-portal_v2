@@ -8,7 +8,6 @@ from backend.models import (
     SLOT_AVAILABLE,
     SLOT_FULL,
     Booking,
-    ExaminationSlot,
     db,
     utcnow,
 )
@@ -144,7 +143,3 @@ def reschedule_booking(booking, target):
     old_slot.refresh_status()
     _commit_seat(target)
     return booking
-
-
-def get_slot(slot_id):
-    return db.session.get(ExaminationSlot, slot_id)

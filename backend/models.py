@@ -151,18 +151,6 @@ class User(db.Model):
     def check_password(self, password):
         return check_password_hash(self.password_hash, password)
 
-    @property
-    def is_admin(self):
-        return self.role == ROLE_ADMIN
-
-    @property
-    def is_examiner(self):
-        return self.role == ROLE_EXAMINER
-
-    @property
-    def is_student(self):
-        return self.role == ROLE_STUDENT
-
     def __repr__(self):
         return f"<User {self.email} ({self.role})>"
 
