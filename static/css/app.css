@@ -133,7 +133,8 @@ input::-ms-clear {
     display: none !important;
   }
 
-  body {
+  body,
+  body.bg-body-tertiary {
     background: #fff !important;
   }
 
