@@ -3,7 +3,7 @@
 import os
 from urllib.parse import urlencode
 
-from flask import Blueprint, current_app, jsonify, render_template, request, send_file
+from flask import Blueprint, current_app, jsonify, request, send_file
 from flask_jwt_extended import current_user
 from sqlalchemy import or_
 
@@ -254,15 +254,6 @@ def my_result(evaluation_id):
 @student_api.get("/results/<int:evaluation_id>")
 def result(evaluation_id):
     return jsonify(result=result_json(my_result(evaluation_id), scores=True))
-
-
-@student_api.get("/results/<int:evaluation_id>/scorecard")
-def scorecard(evaluation_id):
-    """A printable HTML scorecard (the browser's Print dialog saves it as PDF)."""
-    data = result_json(my_result(evaluation_id), scores=True)
-    html = render_template("scorecard.html", result=data, student=current_user,
-                           timezone=current_app.config["TIMEZONE_NAME"])
-    return jsonify(html=html)
 
 
 def export_json(job):

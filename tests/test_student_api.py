@@ -148,8 +148,8 @@ def test_results_visible_only_after_publication(client, admin_h, examiner_h, stu
     assert results[0]["remarks"] == "Excellent"
     detail = client.get(f"/api/student/results/{results[0]['id']}", headers=student_h).get_json()["result"]
     assert [s["criterion_name"] for s in detail["scores"]] == ["Concepts", "Communication"]
-    scorecard = client.get(f"/api/student/results/{results[0]['id']}/scorecard", headers=student_h).get_json()
-    assert "Examination Scorecard" in scorecard["html"]
+    # The scorecard is a Vue page built from this result; there is no Jinja-rendered page.
+    assert client.get(f"/api/student/results/{results[0]['id']}/scorecard", headers=student_h).status_code == 404
     # Another student cannot open it.
     assert client.get(f"/api/student/results/{results[0]['id']}", headers=student2_h).status_code == 404
     assert any(m["Subject"].startswith("Results published") for m in outbox)

@@ -8,6 +8,7 @@ import { LoginView, NotFoundView, ProfileView, RegisterView } from "./views/comm
 import { ExaminerDashboard, ExaminerEvaluate, ExaminerExams, ExaminerExamSlots, ExaminerStudents } from "./views/examiner.js";
 import {
   StudentBookings, StudentDashboard, StudentExams, StudentExamSlots, StudentResultDetail, StudentResults,
+  StudentScorecard,
 } from "./views/student.js";
 import { auth, homeFor } from "./store.js";
 
@@ -48,6 +49,7 @@ const routes = [
   { path: "/student/bookings", component: StudentBookings, meta: { ...role("student"), title: "My bookings" } },
   { path: "/student/results", component: StudentResults, meta: { ...role("student"), title: "Results" } },
   { path: "/student/results/:id", component: StudentResultDetail, props: true, meta: { ...role("student"), title: "Result" } },
+  { path: "/student/results/:id/scorecard", component: StudentScorecard, props: true, meta: { ...role("student"), title: "Scorecard" } },
 
   { path: "/:pathMatch(.*)*", component: NotFoundView, meta: { public: true, title: "Not found" } },
 ];

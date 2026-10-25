@@ -2,7 +2,7 @@
 // bookings and history, results with examiner feedback.
 import { api, qs } from "../api.js";
 import { EXAM_TYPES, liveSearch } from "../format.js";
-import { notify } from "../store.js";
+import { auth, notify } from "../store.js";
 
 const EXPORT_KEY = "emp.exportJob";
 
@@ -396,28 +396,13 @@ export const StudentResultDetail = {
       this.error = err.message;
     }
   },
-  methods: {
-    async scorecard() {
-      // Open the window synchronously so pop-up blockers allow it.
-      const win = window.open("", "_blank");
-      try {
-        const { html } = await api.get(`/student/results/${this.id}/scorecard`);
-        win.document.open();
-        win.document.write(html);
-        win.document.close();
-      } catch (err) {
-        win?.close();
-        notify(err.message, "danger");
-      }
-    },
-  },
   template: `
   <div>
     <error-alert :error="error"></error-alert>
     <loading-block v-if="!result && !error"></loading-block>
     <template v-if="result">
       <page-header :title="result.exam.name" :subtitle="result.exam.course_code + ' – ' + result.exam.course_name" back="/student/results">
-        <button class="btn btn-sm btn-primary" @click="scorecard">Download scorecard</button>
+        <router-link :to="'/student/results/' + id + '/scorecard'" class="btn btn-sm btn-primary">Download scorecard</router-link>
       </page-header>
       <div class="row g-3">
         <div class="col-lg-4">
@@ -446,6 +431,86 @@ export const StudentResultDetail = {
             <div class="card-body pre-line">{{ result.remarks || 'No remarks were added.' }}</div></div>
         </div>
       </div>
+    </template>
+  </div>`,
+};
+
+// Printable scorecard: the browser's Print dialog saves it as a PDF.
+export const StudentScorecard = {
+  props: ["id"],
+  data: () => ({ result: null, error: null, auth }),
+  async created() {
+    try {
+      this.result = (await api.get(`/student/results/${this.id}`)).result;
+    } catch (err) {
+      this.error = err.message;
+    }
+  },
+  methods: {
+    print() {
+      window.print();
+    },
+  },
+  template: `
+  <div class="scorecard mx-auto" style="max-width: 760px">
+    <error-alert :error="error"></error-alert>
+    <loading-block v-if="!result && !error"></loading-block>
+    <template v-if="result">
+      <div class="d-flex justify-content-between align-items-center mb-3 d-print-none">
+        <router-link :to="'/student/results/' + id" class="small text-decoration-none">&larr; Back to result</router-link>
+        <button class="btn btn-primary btn-sm" @click="print">Print / Save as PDF</button>
+      </div>
+      <div class="card"><div class="card-body p-4">
+        <div class="d-flex justify-content-between align-items-start border-bottom pb-3 mb-3">
+          <div>
+            <h1 class="h4 mb-1">Examination Scorecard</h1>
+            <div class="text-secondary">Examination Management Portal</div>
+          </div>
+          <div class="brand-mark">EMP</div>
+        </div>
+        <div class="row g-3 mb-3">
+          <div class="col-sm-6">
+            <div class="small text-secondary">Student</div>
+            <div class="fw-semibold">{{ auth.user.name }}</div>
+            <div class="small">{{ auth.user.email }} · ID {{ auth.user.id }}</div>
+          </div>
+          <div class="col-sm-6">
+            <div class="small text-secondary">Examination</div>
+            <div class="fw-semibold">{{ result.exam.name }}</div>
+            <div class="small">{{ result.exam.course_code }} – {{ result.exam.course_name }} · {{ result.exam.exam_type_label }}</div>
+          </div>
+          <div class="col-sm-6">
+            <div class="small text-secondary">Date</div>
+            <div>{{ $f.fmtSlot(result.slot) }} {{ $f.TZ }}</div>
+          </div>
+          <div class="col-sm-6">
+            <div class="small text-secondary">Examiner</div>
+            <div>{{ $f.examinerLabel(result.examiner || result.slot.examiner) }}</div>
+          </div>
+        </div>
+        <table class="table table-bordered align-middle">
+          <thead class="table-light"><tr><th>Criterion</th><th class="text-end">Weightage</th><th class="text-end">Marks</th></tr></thead>
+          <tbody>
+            <tr v-for="s in result.scores" :key="s.criterion_id">
+              <td>{{ s.criterion_name }}<div v-if="s.description" class="small text-secondary">{{ s.description }}</div></td>
+              <td class="text-end">{{ s.weightage }}%</td>
+              <td class="text-end">{{ $f.fmtMarks(s.marks_awarded) }} / {{ s.maximum_marks }}</td>
+            </tr>
+          </tbody>
+          <tfoot>
+            <tr class="table-primary fw-semibold">
+              <td colspan="2">Total (weighted)</td>
+              <td class="text-end">{{ $f.fmtMarks(result.total_marks) }} / {{ result.exam.maximum_marks }} ({{ result.percentage }}%)</td>
+            </tr>
+          </tfoot>
+        </table>
+        <div v-if="result.is_absent" class="alert alert-danger py-2">Marked absent for this examination.</div>
+        <div class="mb-3">
+          <div class="small text-secondary">Examiner remarks</div>
+          <div class="pre-line">{{ result.remarks || '—' }}</div>
+        </div>
+        <div class="small text-secondary border-top pt-2">Published {{ $f.fmtDateTime(result.published_at) }} {{ $f.TZ }}</div>
+      </div></div>
     </template>
   </div>`,
 };

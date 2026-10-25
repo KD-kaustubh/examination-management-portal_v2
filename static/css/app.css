@@ -121,6 +121,36 @@ input::-ms-clear {
   font-weight: 600;
 }
 
+/* Printing (scorecard, Save as PDF): only the page content. */
+@page {
+  size: A4;
+  margin: 12mm;
+}
+
+@media print {
+  .navbar,
+  .toast-container {
+    display: none !important;
+  }
+
+  body {
+    background: #fff !important;
+  }
+
+  main {
+    padding: 0 !important;
+  }
+
+  .card {
+    border: 0 !important;
+    box-shadow: none !important;
+  }
+
+  .scorecard .card-body {
+    padding: 0 !important;
+  }
+}
+
 @media (max-width: 575.98px) {
   h1.h3 {
     font-size: 1.35rem;
