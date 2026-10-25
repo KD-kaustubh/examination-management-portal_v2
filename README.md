@@ -49,11 +49,12 @@ Exact versions are pinned in `requirements.txt`.
   booked it, **reassign a slot to another examiner**, **reschedule a student's
   booking** to any slot (and examiner) of the same examination, cancel a
   booking. Affected students are emailed.
-- Evaluation progress per examination and **result publication** (students are
-  emailed).
+- Evaluation progress per examination with marks statistics (average, highest,
+  lowest, absent) and **result publication** (students are emailed).
 - Global search across students, examiners, examinations and bookings; every
   list also filters as you type.
-- Preview the monthly report, email it on demand, and send reminders now.
+- Preview the monthly report (Print / Save as PDF), email it on demand, and
+  send reminders now.
 
 ### Examiner (account created by the Admin)
 - Dashboard: assigned examinations, created slots, booked students, pending
@@ -76,7 +77,7 @@ Exact versions are pinned in `requirements.txt`.
   becomes **Full** at capacity.
 - Cancel before the booking deadline; full booking history is kept.
 - Published results with per-criterion breakdown, examiner feedback and a
-  printable scorecard (Print → Save as PDF).
+  printable scorecard page (Print → Save as PDF).
 - Examiners appear to students only by their proctor ID (pages, emails, CSV).
 - Edit profile and change password (phone: optional, 10 digits, unique).
 
@@ -119,7 +120,6 @@ backend/
 templates/
   index.html            the only UI template: loads Vue, Bootstrap, Chart.js
   email/                email templates (reminder, monthly report, notices)
-  scorecard.html        printable result scorecard
 static/
   js/                   Vue app: app.js, router.js, api.js, store.js, components.js, views/
   css/app.css           small additions to Bootstrap
@@ -170,7 +170,10 @@ releases). Both accept SMTP on `localhost:1025`; open the inbox at
 python -m flask init-db      # creates tables and the single Admin from .env
 ```
 
-The database is created from the model code; nothing is created by hand.
+The same happens automatically the first time the app starts: missing tables
+are created and, if no Admin exists yet, the Admin is created from
+`ADMIN_EMAIL` / `ADMIN_PASSWORD`. The database is created from the model code;
+nothing is created by hand.
 There is no migration tool, so a schema change means backing up and
 recreating `instance/emp.sqlite3`.
 
@@ -217,8 +220,8 @@ python -m flask run-job report --month 2026-09
 
 ## Rules enforced by the API
 
-- Only one Admin exists, created by `init-db`; there is no admin or examiner
-  registration. Every request re-checks the account is active and has the
+- Only one Admin exists (the model refuses a second one), created from `.env`
+  on first start or by `init-db`; there is no admin or examiner registration. Every request re-checks the account is active and has the
   right role.
 - Examiners create slots only while the examination is in *Slot Creation* and
   the slot window is open; they can edit or remove slots only then (before
@@ -247,7 +250,7 @@ All endpoints are under `/api` and return JSON; errors look like
 | Auth | `POST /auth/register`, `POST /auth/login`, `GET/PUT /auth/me`, `POST /auth/logout` |
 | Admin | `/admin/stats`, `/admin/charts`, `/admin/courses`, `/admin/examinations` (+ `/status`, `/rubric`, `/examiners`, `/results`, `/publish`), `/admin/rubric/<id>`, `/admin/examiners`, `/admin/students`, `/admin/slots` (+ `/reassign`), `/admin/bookings` (+ `/reschedule`, `/cancel`), `/admin/search`, `/admin/reports/monthly`, `/admin/jobs/reminders` |
 | Examiner | `/examiner/dashboard`, `/examiner/examinations` (+ `/slots`, `/students`), `/examiner/slots/<id>` (+ `/complete`), `/examiner/students`, `/examiner/bookings/<id>/evaluation` |
-| Student | `/student/dashboard`, `/student/courses`, `/student/examinations`, `/student/slots/<id>/book`, `/student/bookings` (+ `/cancel`), `/student/results` (+ `/scorecard`), `/student/exports` (+ `/download`) |
+| Student | `/student/dashboard`, `/student/courses`, `/student/examinations`, `/student/slots/<id>/book`, `/student/bookings` (+ `/cancel`), `/student/results`, `/student/exports` (+ `/download`) |
 
 ## Tests
 
