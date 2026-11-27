@@ -1,6 +1,7 @@
 """Student API: browse and book examinations, bookings, results and exports."""
 
 import os
+from datetime import timedelta
 from urllib.parse import urlencode
 
 from flask import Blueprint, current_app, jsonify, request, send_file
@@ -34,6 +35,7 @@ student_api = Blueprint("student", __name__)
 
 # Time-dependent lists (window open, slot started) are cached only briefly.
 CATALOG_TTL = 60
+STALE_EXPORT_AFTER = timedelta(minutes=10)
 
 VISIBLE_STATUSES = tuple(s for s in EXAM_STATUSES if s != "draft")
 
@@ -269,6 +271,13 @@ def export_json(job):
 
 @student_api.post("/exports")
 def start_export():
+    # A job the worker never finished (worker stopped mid-way) must not block new exports forever.
+    ExportJob.query.filter(
+        ExportJob.user_id == current_user.id, ExportJob.status.in_(("pending", "running")),
+        ExportJob.created_at < utcnow() - STALE_EXPORT_AFTER,
+    ).update({"status": "failed", "error": "The background worker did not finish this export.",
+              "finished_at": utcnow()}, synchronize_session=False)
+    db.session.commit()
     running = ExportJob.query.filter(
         ExportJob.user_id == current_user.id, ExportJob.status.in_(("pending", "running"))
     ).first()

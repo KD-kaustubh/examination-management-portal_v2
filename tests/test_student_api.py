@@ -1,6 +1,6 @@
 from helpers import hours_from_now
 
-from backend.models import Booking, Examination, ExaminationSlot, db
+from backend.models import Booking, Examination, ExaminationSlot, ExportJob, db
 
 
 def test_catalog_hides_drafts_and_flags_bookable(client, student_h, setup_exam):
@@ -234,3 +234,15 @@ def test_proctor_ids_only_for_examiners(app, users):
         examiner_ids = [u.proctor_id for u in User.query.filter_by(role="examiner")]
     assert ids["admin"] is None and ids["student"] is None
     assert len(set(examiner_ids)) == len(examiner_ids) == 2
+
+
+def test_stale_export_does_not_block_new_ones(app, client, users, student_h):
+    with app.app_context():
+        stuck = ExportJob(user_id=users["student"], status="running", created_at=hours_from_now(-1))
+        db.session.add(stuck)
+        db.session.commit()
+        stuck_id = stuck.id
+    job = client.post("/api/student/exports", headers=student_h).get_json()["export"]
+    assert job["id"] != stuck_id
+    with app.app_context():
+        assert db.session.get(ExportJob, stuck_id).status == "failed"
