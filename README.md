@@ -16,7 +16,7 @@ V2 is a single-page application: a **Flask JSON API** (JWT auth) with a
 |---|---|
 | API | Flask 3.1, Flask-JWT-Extended (token auth, role claim) |
 | Database | SQLite through Flask-SQLAlchemy (tables created from the models) |
-| UI | Vue 3 + Vue Router 4 (CDN, no build step), Bootstrap 5.3, Chart.js 4 |
+| UI | Vue 3 + Vue Router 4 (CDN, no build step), Bootstrap 5.3, Chart.js 4; Crimson Pro and Atkinson Hyperlegible (Google Fonts) |
 | Entry point | One Jinja2 template (`templates/index.html`) that loads the Vue app |
 | Caching | Redis (redis-py), with TTLs and invalidation on writes |
 | Batch jobs | Celery 5 with Redis as broker and result backend, Celery beat for schedules |
@@ -90,6 +90,15 @@ Exact versions are pinned in `requirements.txt`.
   marks against the class average.
 - Examiners appear to students only by their proctor ID (pages, emails, CSV).
 - Edit profile and change password (phone: optional, 10 digits, unique).
+
+### Look and feel
+- Styled after exam-office materials: blue-black ink on ruled answer-sheet
+  paper, with the examiner's red pen kept for one stamp. Login is a hall
+  ticket, and a student's booked slots appear as hall tickets stamped with the
+  examiner's proctor ID.
+- Light and dark themes (button in the navbar), following the system setting
+  until changed; charts and printouts follow along (printouts always on white).
+- Animations are turned off for anyone with reduced motion set in their system.
 
 ### Security
 - After 5 failed logins for the same email from the same address, login is

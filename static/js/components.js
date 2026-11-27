@@ -80,6 +80,7 @@ export const AppNavbar = {
   <nav class="navbar navbar-expand-lg emp-nav sticky-top py-1">
     <div class="container-fluid px-3 px-lg-4">
       <router-link class="navbar-brand" :to="home" aria-label="EMP home">EMP</router-link>
+      <theme-toggle class="d-lg-none ms-auto me-2"></theme-toggle>
       <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav"
               aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
         <span class="navbar-toggler-icon"></span>
@@ -95,7 +96,7 @@ export const AppNavbar = {
                  placeholder="Search students, exams, bookings…" aria-label="Search">
         </form>
         <div class="d-flex align-items-center gap-1 dropdown">
-          <theme-toggle></theme-toggle>
+          <theme-toggle class="d-none d-lg-inline-flex"></theme-toggle>
           <button class="btn btn-sm btn-outline-primary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
             {{ auth.user?.name }} <span class="badge bg-primary-subtle text-primary-emphasis ms-1 text-capitalize">{{ auth.user?.proctor_id || auth.user?.role }}</span>
           </button>

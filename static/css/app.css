@@ -683,4 +683,12 @@ input::-ms-clear {
   h1.h3 {
     font-size: 1.6rem;
   }
+
+  /* Table actions are tapped with a thumb on phones. */
+  .btn-sm {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
 }
