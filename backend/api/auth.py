@@ -6,6 +6,7 @@ from sqlalchemy.exc import IntegrityError
 
 from backend.api.serializers import user_json
 from backend.auth import login_block_reason, revoke_token, role_required
+from backend.cache import get_cache
 from backend.models import ROLE_STUDENT, User, db
 from backend.utils import ApiError, Payload, field_error, phone_taken
 
@@ -13,6 +14,9 @@ auth_api = Blueprint("auth", __name__)
 
 MIN_PASSWORD = 8
 MAX_PASSWORD = 128
+# Failed logins allowed per email and address before a pause (fails open if Redis is down).
+LOGIN_ATTEMPTS = 5
+LOGIN_PAUSE_SECONDS = 15 * 60
 
 
 def read_profile(payload):
@@ -64,10 +68,16 @@ def login():
         payload.error("password", "This field is required.")
     payload.raise_if_errors()
 
+    cache = get_cache()
+    attempts_key = f"emp:login:{email}:{request.remote_addr}"
+    if int(cache.call("get", attempts_key) or 0) >= LOGIN_ATTEMPTS:
+        raise ApiError(f"Too many failed attempts. Try again in {LOGIN_PAUSE_SECONDS // 60} minutes.", 429)
     user = User.query.filter_by(email=email).first()
     if user is None or not user.check_password(password):
+        cache.count(attempts_key, LOGIN_PAUSE_SECONDS)
         # Same message for both cases so the API does not reveal which emails exist.
         raise ApiError("Invalid email or password.", 401)
+    cache.delete(attempts_key)
     reason = login_block_reason(user)
     if reason:
         raise ApiError(reason, 403)

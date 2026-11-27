@@ -63,6 +63,18 @@ class MemoryStore:
     def exists(self, key):
         return 1 if self._alive(key) is not None else 0
 
+    def incr(self, key):
+        expires = self._data[key][1] if self._alive(key) is not None else None
+        value = int(self._alive(key) or 0) + 1
+        self._data[key] = (value, expires)
+        return value
+
+    def expire(self, key, ttl):
+        if self._alive(key) is None:
+            return False
+        self._data[key] = (self._data[key][0], time.monotonic() + ttl)
+        return True
+
     def delete(self, *keys):
         return sum(1 for key in keys if self._data.pop(key, None) is not None)
 
@@ -113,6 +125,13 @@ class Cache:
     def delete(self, *keys):
         if keys:
             self.call("delete", *keys)
+
+    def count(self, key, window):
+        """Add one to a counter that resets `window` seconds after its first hit."""
+        value = self.call("incr", key)
+        if value == 1:
+            self.call("expire", key, window)
+        return value
 
     def delete_prefix(self, prefix):
         keys = self.call("scan_iter", prefix + "*", default=[])

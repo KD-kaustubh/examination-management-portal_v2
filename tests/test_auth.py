@@ -162,3 +162,21 @@ def test_password_change_ends_other_sessions(client, student_h):
     assert stale.status_code == 401 and "password was changed" in stale.get_json()["error"]
     assert client.get("/api/auth/me", headers=student_h).status_code == 401
     assert client.get("/api/auth/me", headers=fresh).status_code == 200
+
+
+def test_login_is_blocked_after_five_failures(client, users):
+    for _ in range(5):
+        assert client.post("/api/auth/login", json={"email": "student@example.com", "password": "wrong"}).status_code == 401
+    blocked = client.post("/api/auth/login", json={"email": "student@example.com", "password": PASSWORD})
+    assert blocked.status_code == 429 and "Too many" in blocked.get_json()["error"]
+    # Another account is not affected.
+    assert client.post("/api/auth/login", json={"email": "student2@example.com", "password": PASSWORD}).status_code == 200
+
+
+def test_successful_login_resets_the_failure_count(client, users):
+    for _ in range(4):
+        client.post("/api/auth/login", json={"email": "student@example.com", "password": "wrong"})
+    login(client, "student@example.com")
+    for _ in range(4):
+        assert client.post("/api/auth/login", json={"email": "student@example.com", "password": "wrong"}).status_code == 401
+    login(client, "student@example.com")
