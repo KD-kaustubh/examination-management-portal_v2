@@ -548,6 +548,21 @@ class WaitlistEntry(db.Model):
             raise ValueError("Only students can join a waitlist.")
 
 
+class AuditLog(db.Model):
+    """Activity log: one row for every successful change made through the Admin API."""
+
+    __tablename__ = "audit_logs"
+
+    id = db.Column(db.Integer, primary_key=True)
+    actor_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
+    action = db.Column(db.String(60), nullable=False, index=True)
+    path = db.Column(db.String(255), nullable=False)
+    details = db.Column(db.String(500))
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow, index=True)
+
+    actor = db.relationship("User")
+
+
 class RevokedToken(db.Model):
     """A logged-out JWT, kept until it would have expired anyway.
 

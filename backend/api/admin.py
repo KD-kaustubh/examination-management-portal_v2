@@ -1,10 +1,12 @@
 """Admin API: courses, examinations, rubrics, people, slots, bookings, results, reports."""
 
+import logging
 from datetime import date, timedelta
 
 from flask import Blueprint, current_app, jsonify, request
+from flask_jwt_extended import current_user
 from sqlalchemy import func, or_
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from backend.api.auth import read_new_password
 from backend.api.serializers import (
@@ -14,6 +16,7 @@ from backend.api.serializers import (
     evaluation_json,
     exam_json,
     slot_json,
+    user_brief,
     user_json,
 )
 from backend.auth import role_required
@@ -36,6 +39,7 @@ from backend.models import (
     ROLE_EXAMINER,
     ROLE_STUDENT,
     SLOT_STATUSES,
+    AuditLog,
     Booking,
     Course,
     Evaluation,
@@ -67,6 +71,7 @@ from backend.utils import (
     commit_or_error,
     field_error,
     id_arg,
+    iso_local,
     like,
     local_date_sql,
     local_midnight_utc,
@@ -77,12 +82,30 @@ from backend.utils import (
 )
 
 admin_api = Blueprint("admin", __name__)
+log = logging.getLogger(__name__)
 
 
 @admin_api.before_request
 @role_required("admin")
 def _admin_only():
     """Every route in this blueprint is Admin-only."""
+
+
+@admin_api.after_request
+def _record_activity(response):
+    """The activity log: every successful change, described by the message the Admin saw."""
+    if request.method != "GET" and response.status_code < 300:
+        body = response.get_json(silent=True) or {}
+        db.session.add(AuditLog(
+            actor_id=current_user.id, action=request.endpoint.rsplit(".", 1)[-1].replace("_", " "),
+            path=request.path, details=(body.get("message") or "")[:500],
+        ))
+        try:
+            db.session.commit()
+        except SQLAlchemyError as exc:  # the change itself is already saved; never fail it over the log
+            db.session.rollback()
+            log.warning("Activity log entry not saved: %s", exc)
+    return response
 
 
 def get_or_404(model, ident, what):
@@ -865,6 +888,26 @@ def publish(exam_id):
     invalidate_exam(exam.id)
     queue_task(send_result_emails, exam.id)
     return jsonify(message=f"Results published for {len(bookings)} student(s).", examination=exam_json(exam))
+
+
+@admin_api.get("/audit")
+def audit_log():
+    query = AuditLog.query
+    action = request.args.get("action")
+    if action:
+        query = query.filter(AuditLog.action == action)
+    q = query_text(request.args)
+    if q:
+        query = query.filter(or_(AuditLog.details.ilike(like(q), escape="\\"), AuditLog.path.ilike(like(q), escape="\\")))
+    entries = query.order_by(AuditLog.id.desc()).limit(page_args(200)).all()
+    return jsonify(
+        entries=[
+            {"id": e.id, "action": e.action, "path": e.path, "details": e.details,
+             "actor": user_brief(e.actor), "created_at": iso_local(e.created_at)}
+            for e in entries
+        ],
+        actions=[a for (a,) in db.session.query(AuditLog.action).distinct().order_by(AuditLog.action)],
+    )
 
 
 @admin_api.get("/evaluations/<int:evaluation_id>")

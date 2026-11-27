@@ -158,3 +158,23 @@ def test_admin_cancel_emails_the_student(client, admin_h, setup_exam, book, outb
     response = client.post(f"/api/admin/bookings/{booking_id}/cancel", headers=admin_h)
     assert response.get_json()["booking"]["status"] == "cancelled"
     assert any(m["Subject"].startswith("Booking cancelled") for m in outbox)
+
+
+def test_admin_actions_are_logged(client, admin_h, users, setup_exam, book):
+    ids = setup_exam(slots=[("examiner", 3, "10:00", 1), ("examiner2", 4, "10:00", 1)])
+    booking_id = book(ids["slots"][0])
+    client.post(f"/api/admin/bookings/{booking_id}/reschedule", headers=admin_h, json={"slot_id": ids["slots"][1]})
+    client.patch(f"/api/admin/examinations/{ids['exam']}/status", headers=admin_h, json={"status": "closed"})
+
+    data = client.get("/api/admin/audit", headers=admin_h).get_json()
+    log = data["entries"]
+    assert [e["action"] for e in log] == ["change status", "reschedule booking"]  # newest first; GETs are not logged
+    assert log[0]["actor"]["name"] == "Admin" and "Closed" in log[0]["details"]
+    assert set(data["actions"]) == {"change status", "reschedule booking"}
+    only = client.get("/api/admin/audit?action=reschedule booking", headers=admin_h).get_json()["entries"]
+    assert len(only) == 1 and "Second Examiner" in only[0]["details"]
+    assert client.get("/api/admin/audit?q=nothing-like-this", headers=admin_h).get_json()["entries"] == []
+
+
+def test_audit_log_is_admin_only(client, examiner_h):
+    assert client.get("/api/admin/audit", headers=examiner_h).status_code == 403

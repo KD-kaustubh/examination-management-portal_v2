@@ -3,7 +3,7 @@ import { AdminDashboard, AdminSearch } from "./views/admin/dashboard.js";
 import { AdminCourses } from "./views/admin/courses.js";
 import { AdminExamDetail, AdminExaminations, AdminExamNew } from "./views/admin/examinations.js";
 import { AdminExaminerDetail, AdminExaminers, AdminStudentDetail, AdminStudents } from "./views/admin/people.js";
-import { AdminBookings, AdminExamResults, AdminSlots } from "./views/admin/operations.js";
+import { AdminActivity, AdminBookings, AdminExamResults, AdminSlots } from "./views/admin/operations.js";
 import { LoginView, NotFoundView, ProfileView, RegisterView } from "./views/common.js";
 import { ExaminerDashboard, ExaminerEvaluate, ExaminerExams, ExaminerExamSlots, ExaminerStudents } from "./views/examiner.js";
 import {
@@ -35,6 +35,7 @@ const routes = [
   { path: "/admin/students/:id", component: AdminStudentDetail, props: true, meta: { ...role("admin"), title: "Student" } },
   { path: "/admin/slots", component: AdminSlots, meta: { ...role("admin"), title: "Slots" } },
   { path: "/admin/bookings", component: AdminBookings, meta: { ...role("admin"), title: "Bookings" } },
+  { path: "/admin/activity", component: AdminActivity, meta: { ...role("admin"), title: "Activity log" } },
 
   { path: "/examiner", component: ExaminerDashboard, meta: { ...role("examiner"), title: "Dashboard" } },
   { path: "/examiner/examinations", component: ExaminerExams, meta: { ...role("examiner"), title: "My examinations" } },

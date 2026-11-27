@@ -1,5 +1,5 @@
 // Admin: all slots (reschedule, reassign examiner), all bookings (reschedule,
-// cancel) and examination results (progress, publish).
+// cancel), examination results (progress, publish) and the activity log.
 import { api, qs } from "../../api.js";
 import { liveSearch } from "../../format.js";
 import { notify } from "../../store.js";
@@ -360,5 +360,51 @@ export const AdminExamResults = {
         <div class="mt-2 small text-secondary">Remarks</div><div class="pre-line">{{ viewing.evaluation.remarks || '—' }}</div>
       </template>
     </modal-dialog>
+  </div>`,
+};
+
+export const AdminActivity = {
+  mixins: [liveSearch("entries", (vm) => vm.filters.q, (e) => [e.action, e.details, e.path, e.actor.name])],
+  data: () => ({ entries: [], actions: [], loading: true, error: null, filters: { q: "", action: "" } }),
+  created() {
+    this.load();
+  },
+  methods: {
+    async load() {
+      this.loading = true;
+      try {
+        const data = await api.get(`/admin/audit${qs({ action: this.filters.action })}`);
+        this.entries = data.entries;
+        this.actions = data.actions;
+        this.error = null;
+      } catch (err) {
+        this.error = err.message;
+      } finally {
+        this.loading = false;
+      }
+    },
+  },
+  template: `
+  <div>
+    <page-header title="Activity log" subtitle="Every change made by the Admin, newest first."></page-header>
+    <div class="row g-2 mb-3">
+      <div class="col-12 col-md-8"><input v-model="filters.q" type="search" class="form-control" placeholder="Search the log" aria-label="Search the log"></div>
+      <div class="col-12 col-md-4"><select v-model="filters.action" class="form-select" aria-label="Action" @change="load"><option value="">All actions</option>
+        <option v-for="a in actions" :key="a" :value="a">{{ $f.titleCase(a) }}</option></select></div>
+    </div>
+    <error-alert :error="error"></error-alert>
+    <loading-block v-if="loading"></loading-block>
+    <empty-state v-else-if="!shown.length" text="No activity yet."></empty-state>
+    <div v-else class="table-responsive bg-white border rounded">
+      <table class="table align-middle mb-0">
+        <thead class="table-light"><tr><th>When</th><th>Action</th><th>Details</th><th>By</th></tr></thead>
+        <tbody><tr v-for="e in shown" :key="e.id">
+          <td class="small text-nowrap">{{ $f.fmtDateTime(e.created_at) }}</td>
+          <td class="text-nowrap"><span class="badge text-bg-light border">{{ $f.titleCase(e.action) }}</span></td>
+          <td>{{ e.details || '—' }}<div class="small text-secondary font-monospace">{{ e.path }}</div></td>
+          <td class="small">{{ e.actor.name }}</td>
+        </tr></tbody>
+      </table>
+    </div>
   </div>`,
 };

@@ -11,6 +11,7 @@ const NAV_LINKS = {
     { to: "/admin/students", label: "Students" },
     { to: "/admin/slots", label: "Slots" },
     { to: "/admin/bookings", label: "Bookings" },
+    { to: "/admin/activity", label: "Activity" },
   ],
   examiner: [
     { to: "/examiner", label: "Dashboard", exact: true },
