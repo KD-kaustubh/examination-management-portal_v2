@@ -5,10 +5,12 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+# Dev-only fallback; create_app() refuses it unless debug mode is on.
+DEV_SECRET_KEY = "dev-only-insecure-key"
+
 
 class Config:
-    # Dev-only fallback; set a real SECRET_KEY in .env for anything else.
-    SECRET_KEY = os.environ.get("SECRET_KEY", "dev-only-insecure-key")
+    SECRET_KEY = os.environ.get("SECRET_KEY", DEV_SECRET_KEY)
     JWT_SECRET_KEY = os.environ.get("JWT_SECRET_KEY") or SECRET_KEY
     JWT_ACCESS_TOKEN_EXPIRES = timedelta(hours=int(os.environ.get("JWT_EXPIRES_HOURS", "8")))
 

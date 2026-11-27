@@ -8,12 +8,15 @@ from backend.cache import init_cache
 from backend.celery_app import celery_init_app
 from backend.db_init import create_tables, ensure_admin, init_db_command, run_job_command
 from backend.models import db
-from config import Config
+from config import DEV_SECRET_KEY, Config
 
 
 def create_app(config_class=Config):
     app = Flask(__name__, instance_relative_config=True)
     app.config.from_object(config_class)
+    # The default key is public (it is in the repo), so anyone could sign an Admin token with it.
+    if not (app.debug or app.testing) and DEV_SECRET_KEY in (app.config["SECRET_KEY"], app.config["JWT_SECRET_KEY"]):
+        raise RuntimeError("Set SECRET_KEY and JWT_SECRET_KEY in .env (or turn on FLASK_DEBUG for local development).")
 
     os.makedirs(app.instance_path, exist_ok=True)
     if not app.config.get("SQLALCHEMY_DATABASE_URI"):

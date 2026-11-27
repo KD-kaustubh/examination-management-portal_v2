@@ -3,7 +3,7 @@ import pytest
 from app import create_app
 from backend.db_init import InitializationError, ensure_admin, init_db
 from backend.models import User
-from config import TestConfig
+from config import DEV_SECRET_KEY, TestConfig
 
 
 @pytest.fixture
@@ -105,3 +105,13 @@ def test_only_one_admin_can_exist(db, admin_env):
     db.session.add(User(name="Second", email="second@example.com", password="pw123456", role="admin"))
     with pytest.raises(ValueError, match="Only one Admin"):
         db.session.commit()
+
+
+def test_refuses_the_known_secret_key_outside_debug():
+    class Production(TestConfig):
+        TESTING = False
+        DEBUG = False
+        SECRET_KEY = JWT_SECRET_KEY = DEV_SECRET_KEY
+
+    with pytest.raises(RuntimeError, match="SECRET_KEY"):
+        create_app(Production)
