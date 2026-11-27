@@ -23,7 +23,7 @@ class Config:
     TIMEZONE_OFFSET_MINUTES = int(os.environ.get("TIMEZONE_OFFSET_MINUTES", "330"))
     TIMEZONE_NAME = os.environ.get("TIMEZONE_NAME", "IST")
 
-    # Redis: caching (and the token blocklist). "memory://" uses an in-process dict.
+    # Redis: caching. "memory://" uses an in-process dict.
     REDIS_URL = os.environ.get("REDIS_URL", "redis://127.0.0.1:6379/0")
     CACHE_DEFAULT_TTL = int(os.environ.get("CACHE_DEFAULT_TTL", "300"))
     CACHE_STATS_TTL = int(os.environ.get("CACHE_STATS_TTL", "60"))

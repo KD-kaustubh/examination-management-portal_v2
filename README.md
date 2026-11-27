@@ -100,6 +100,10 @@ admin statistics/charts (60 s). Every write that changes an examination,
 its slots, bookings or rubric deletes the related keys. Seat counts used for
 booking decisions are always read from the database.
 
+Logged-out tokens are kept in SQLite (`revoked_tokens`), not Redis, so a
+Redis restart cannot log anyone back in. Changing a password ends every
+other session of that account.
+
 ## Project structure
 
 ```
@@ -109,8 +113,8 @@ celery_worker.py        Celery entry point (worker and beat)
 backend/
   models.py             SQLAlchemy models, constraints and integrity checks
   db_init.py            create tables, seed the single Admin, `run-job`
-  auth.py               JWT setup and role_required
-  cache.py              Redis cache helpers and token blocklist
+  auth.py               JWT setup, role_required, logout list (SQLite)
+  cache.py              Redis cache helpers
   celery_app.py         Celery configuration and beat schedule
   tasks.py              Celery jobs (reminders, monthly report, CSV export, emails)
   mailer.py             smtplib email sending

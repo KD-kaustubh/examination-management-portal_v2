@@ -1,14 +1,11 @@
 """Login, student registration, profile and logout."""
 
-from datetime import datetime, timezone
-
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import create_access_token, current_user, get_jwt
 from sqlalchemy.exc import IntegrityError
 
 from backend.api.serializers import user_json
-from backend.auth import login_block_reason, role_required
-from backend.cache import revoke_token
+from backend.auth import login_block_reason, revoke_token, role_required
 from backend.models import ROLE_STUDENT, User, db
 from backend.utils import ApiError, Payload, field_error, phone_taken
 
@@ -103,13 +100,15 @@ def update_me():
     if new_password:
         current_user.set_password(new_password)
     db.session.commit()
-    return jsonify(message="Profile updated.", user=user_json(current_user))
+    body = {"message": "Profile updated.", "user": user_json(current_user)}
+    if new_password:
+        # The old token (and every other session) stopped working; this one replaces it.
+        body["access_token"] = create_access_token(identity=current_user)
+    return jsonify(body)
 
 
 @auth_api.post("/logout")
 @role_required()
 def logout():
-    claims = get_jwt()
-    remaining = claims["exp"] - datetime.now(timezone.utc).timestamp()
-    revoke_token(claims["jti"], remaining)
+    revoke_token(get_jwt())
     return jsonify(message="You have been logged out.")

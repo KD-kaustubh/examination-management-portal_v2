@@ -527,6 +527,18 @@ class ExportJob(db.Model):
     user = db.relationship("User")
 
 
+class RevokedToken(db.Model):
+    """A logged-out JWT, kept until it would have expired anyway.
+
+    Stored here rather than in Redis so a Redis restart cannot bring it back to life.
+    """
+
+    __tablename__ = "revoked_tokens"
+
+    jti = db.Column(db.String(36), primary_key=True)
+    expires_at = db.Column(db.DateTime, nullable=False, index=True)
+
+
 @event.listens_for(Session, "before_flush")
 def _validate_before_flush(session, flush_context, instances):
     for obj in list(session.new) + list(session.dirty):

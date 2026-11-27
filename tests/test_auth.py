@@ -1,5 +1,6 @@
 from helpers import PASSWORD, find_user, login
 
+from backend.cache import MemoryStore
 from backend.models import User, db
 
 
@@ -142,3 +143,22 @@ def test_phone_must_be_ten_unique_digits(client, student_h, student2_h):
     assert taken.status_code == 409
     assert "already used" in taken.get_json()["errors"]["phone"]
     assert register(client, phone="98765 43210").status_code == 409
+
+
+def test_logout_survives_a_redis_restart(app, client, student_h):
+    client.post("/api/auth/logout", headers=student_h)
+    app.extensions["emp_cache"].store = MemoryStore()  # Redis restarted: every key is gone
+    assert client.get("/api/auth/me", headers=student_h).status_code == 401
+
+
+def test_password_change_ends_other_sessions(client, student_h):
+    other_device = login(client, "student@example.com")
+    response = client.put("/api/auth/me", headers=student_h, json={
+        "name": "Stu", "current_password": PASSWORD, "new_password": "another-pass",
+        "confirm_new_password": "another-pass",
+    })
+    fresh = {"Authorization": f"Bearer {response.get_json()['access_token']}"}
+    stale = client.get("/api/auth/me", headers=other_device)
+    assert stale.status_code == 401 and "password was changed" in stale.get_json()["error"]
+    assert client.get("/api/auth/me", headers=student_h).status_code == 401
+    assert client.get("/api/auth/me", headers=fresh).status_code == 200

@@ -146,7 +146,9 @@ export const ProfileView = {
       this.busy = true;
       try {
         const data = await api.put("/auth/me", this.form);
-        auth.updateUser(data.user);
+        // A password change ends every session, so the server hands back a new token.
+        if (data.access_token) auth.set(data.access_token, data.user);
+        else auth.updateUser(data.user);
         this.user = data.user;
         this.form.current_password = "";
         this.form.new_password = "";

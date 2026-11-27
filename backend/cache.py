@@ -154,14 +154,3 @@ def invalidate_exam(exam_id=None):
 
 def invalidate_stats():
     get_cache().delete(STATS_KEY, CHARTS_KEY)
-
-
-# Logged-out JWTs are kept here until they would have expired anyway.
-
-
-def revoke_token(jti, ttl_seconds):
-    get_cache().call("setex", f"emp:revoked:{jti}", max(int(ttl_seconds), 1), "1")
-
-
-def is_token_revoked(jti):
-    return bool(get_cache().call("exists", f"emp:revoked:{jti}", default=0))

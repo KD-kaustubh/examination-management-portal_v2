@@ -5,13 +5,14 @@ loaded from the database on every request, so a deactivated account loses
 access immediately even with an unexpired token.
 """
 
+import hashlib
+from datetime import datetime, timezone
 from functools import wraps
 
 from flask import jsonify
 from flask_jwt_extended import JWTManager, current_user, verify_jwt_in_request
 
-from backend.cache import is_token_revoked
-from backend.models import User, db
+from backend.models import RevokedToken, User, db, utcnow
 
 jwt = JWTManager()
 
@@ -21,9 +22,14 @@ def _identity(user):
     return str(user.id)
 
 
+def password_fingerprint(user):
+    """Changes whenever the password does, so older tokens stop working."""
+    return hashlib.sha256(user.password_hash.encode()).hexdigest()[:16]
+
+
 @jwt.additional_claims_loader
 def _claims(user):
-    return {"role": user.role, "name": user.name}
+    return {"role": user.role, "name": user.name, "pwd": password_fingerprint(user)}
 
 
 @jwt.user_lookup_loader
@@ -36,7 +42,21 @@ def _load_user(_header, payload):
 
 @jwt.token_in_blocklist_loader
 def _revoked(_header, payload):
-    return is_token_revoked(payload["jti"])
+    return db.session.get(RevokedToken, payload["jti"]) is not None
+
+
+@jwt.token_verification_loader
+def _password_unchanged(header, payload):
+    user = _load_user(header, payload)
+    return user is None or payload.get("pwd") == password_fingerprint(user)
+
+
+def revoke_token(payload):
+    """Log a token out; expired rows are cleared on the way."""
+    expires_at = datetime.fromtimestamp(payload["exp"], timezone.utc).replace(tzinfo=None)
+    RevokedToken.query.filter(RevokedToken.expires_at < utcnow()).delete()
+    db.session.merge(RevokedToken(jti=payload["jti"], expires_at=expires_at))
+    db.session.commit()
 
 
 def _unauthorized(message):
@@ -56,6 +76,11 @@ def _bad_token(reason):
 @jwt.expired_token_loader
 def _expired(_header, _payload):
     return _unauthorized("Your session has expired. Please log in again.")
+
+
+@jwt.token_verification_failed_loader
+def _password_changed(_header, _payload):
+    return _unauthorized("Your password was changed. Please log in again.")
 
 
 @jwt.revoked_token_loader
