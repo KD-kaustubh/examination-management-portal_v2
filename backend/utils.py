@@ -210,7 +210,7 @@ def commit_or_error(message):
     """Commit, turning database rule violations into a 409 ApiError."""
     try:
         db.session.commit()
-    except (IntegrityError, ValueError) as exc:
+    except ValueError as exc:  # our own validate_integrity() messages, written for users
         db.session.rollback()
         raise ApiError(f"{message}: {exc}", 409)
 
@@ -224,6 +224,9 @@ def id_arg(args, name):
 
     Anything that is not a sensible id (letters, 19+ digits) becomes 0, which
     matches nothing; SQLite cannot even compare integers that large.
+    except IntegrityError:  # the raw text contains the SQL statement, so it is not shown
+        db.session.rollback()
+        raise ApiError(f"{message}: it conflicts with existing data.", 409)
     """
     value = (args.get(name) or "").strip()
     if not value:

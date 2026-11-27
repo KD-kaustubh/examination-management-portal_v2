@@ -2,12 +2,14 @@
 
 from datetime import date, timedelta
 
+import pytest
 import redis
 from kombu.exceptions import OperationalError
 
 from backend import tasks
 from backend.cache import Cache, MemoryStore, cached, get_cache, invalidate_exam, schedule_key
-from backend.models import Booking, Evaluation, db, utcnow
+from backend.models import Booking, Course, Evaluation, db, utcnow
+from backend.utils import ApiError, commit_or_error
 
 
 def test_memory_store_expiry():
@@ -150,3 +152,13 @@ def test_examiner_views_use_cached_rubric(app, client, admin_h, examiner_h, setu
                 json={"criterion_name": "Demo", "maximum_marks": 10, "weightage": 100})
     criteria = client.get(url, headers=examiner_h).get_json()["criteria"]
     assert [c["criterion_name"] for c in criteria] == ["Demo"]
+
+
+def test_database_errors_do_not_leak_sql(app):
+    with app.app_context():
+        db.session.add(Course(code="X1", name="A"))
+        db.session.commit()
+        db.session.add(Course(code="X1", name="B"))  # the unique code is enforced by the database
+        with pytest.raises(ApiError) as error:
+            commit_or_error("Could not save")
+    assert "SQL" not in error.value.message and "UNIQUE" not in error.value.message
