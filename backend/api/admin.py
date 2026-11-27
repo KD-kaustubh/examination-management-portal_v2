@@ -837,6 +837,7 @@ def admin_cancel_booking(booking_id):
     return jsonify(message="Booking cancelled.", booking=booking_json(booking))
 
 
+    queue_task(send_booking_email, booking.id, "cancelled")
 @admin_api.get("/examinations/<int:exam_id>/results")
 def exam_results(exam_id):
     exam = get_or_404(Examination, exam_id, "Examination")

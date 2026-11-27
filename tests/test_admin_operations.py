@@ -150,3 +150,11 @@ def test_result_statistics(client, admin_h, examiner_h, setup_exam, book):
     client.post(f"/api/examiner/bookings/{bookings[1]}/absent", headers=examiner_h, json={})
     stats = client.get(url, headers=admin_h).get_json()["stats"]
     assert stats == {"evaluated": 2, "absent": 1, "average": 50, "highest": 50, "lowest": 50, "average_percent": 100.0}
+
+
+def test_admin_cancel_emails_the_student(client, admin_h, setup_exam, book, outbox):
+    ids = setup_exam(slots=[("examiner", 3, "10:00", 2)])
+    booking_id = book(ids["slots"][0])
+    response = client.post(f"/api/admin/bookings/{booking_id}/cancel", headers=admin_h)
+    assert response.get_json()["booking"]["status"] == "cancelled"
+    assert any(m["Subject"].startswith("Booking cancelled") for m in outbox)
