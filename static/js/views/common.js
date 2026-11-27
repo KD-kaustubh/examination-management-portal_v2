@@ -2,22 +2,27 @@
 import { api } from "../api.js";
 import { auth, homeFor, notify } from "../store.js";
 
+// Login and registration: the form is a hall ticket on a ruled answer sheet.
 const AuthShell = {
-  props: { title: String, subtitle: String },
+  props: { title: String, subtitle: String, wide: Boolean },
   template: `
-  <div class="container py-5">
-    <div class="row justify-content-center">
-      <div class="col-12 col-sm-10 col-md-7 col-lg-5">
-        <div class="text-center mb-4">
-          <div class="brand-mark mx-auto mb-2">EMP</div>
-          <h1 class="h4 mb-0">Examination Management Portal</h1>
-          <div class="text-secondary small">Schedule · Book · Evaluate · Publish</div>
-        </div>
-        <div class="card shadow-sm">
-          <div class="card-body p-4">
-            <h2 class="h5 mb-1">{{ title }}</h2>
-            <p class="text-secondary small mb-3" v-if="subtitle">{{ subtitle }}</p>
-            <slot></slot>
+  <div class="answer-sheet">
+    <div class="container py-3 py-md-5">
+      <div class="d-flex justify-content-end mb-2 mb-md-4"><theme-toggle></theme-toggle></div>
+      <div class="row justify-content-center">
+        <div class="col-12" :class="wide ? 'col-lg-10 col-xl-9' : 'col-md-10 col-lg-8 col-xl-7'">
+          <div class="ticket">
+            <div class="ticket-main p-4 p-md-5">
+              <h1 class="auth-title mb-2">Examination Management Portal</h1>
+              <p class="text-secondary mb-4">Book your viva, practical or demo slot, and see your marks once they are published.</p>
+              <h2 class="h5 mb-1">{{ title }}</h2>
+              <p class="text-secondary small mb-3" v-if="subtitle">{{ subtitle }}</p>
+              <slot></slot>
+            </div>
+            <div class="ticket-stub">
+              <div class="stamp stamp-in">EMP<small>Exam office</small></div>
+              <p class="small text-secondary mb-0" style="max-width: 8.5rem">One login for the Admin, examiners and students.</p>
+            </div>
           </div>
         </div>
       </div>
@@ -92,7 +97,7 @@ export const RegisterView = {
     },
   },
   template: `
-  <auth-shell title="Student registration" subtitle="Create your account to book examination slots.">
+  <auth-shell title="Student registration" subtitle="Create your account to book examination slots." wide>
     <error-alert :error="error"></error-alert>
     <form @submit.prevent="submit">
       <form-field v-model="form.name" label="Full name" name="name" :errors="errors" required :attrs="{ maxlength: 120 }"></form-field>

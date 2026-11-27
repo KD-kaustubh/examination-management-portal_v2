@@ -144,6 +144,33 @@ export const StatCard = {
   </component>`,
 };
 
+// A booked slot drawn as an exam hall ticket, with the stub stamped by the proctor.
+export const HallTicket = {
+  props: { booking: Object },
+  computed: {
+    day() {
+      const [, month, date] = this.booking.slot.exam_date.split("-");
+      return `${Number(date)} ${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][Number(month) - 1]}`;
+    },
+  },
+  template: `
+  <article class="ticket h-100" :aria-label="'Hall ticket for ' + booking.exam.name">
+    <div class="ticket-main">
+      <div class="ticket-title">{{ booking.exam.name }}</div>
+      <div class="small text-secondary mb-2">{{ booking.exam.course_code }}, {{ booking.exam.exam_type_label }}</div>
+      <div class="ticket-when">{{ $f.fmtSlot(booking.slot) }} <span class="small fw-normal text-secondary">{{ $f.TZ }}</span></div>
+      <div class="small">Examiner: {{ $f.examinerLabel(booking.slot.examiner) }}</div>
+      <a v-if="booking.slot.meeting_link" class="small d-inline-block text-break" :href="booking.slot.meeting_link" target="_blank" rel="noopener">{{ booking.slot.meeting_link }}</a>
+      <div v-if="booking.rescheduled_at" class="small text-primary-emphasis mt-1">Moved by the Admin on {{ $f.fmtDateTime(booking.rescheduled_at) }}</div>
+      <div class="mt-2"><slot></slot></div>
+    </div>
+    <div class="ticket-stub">
+      <div class="stamp">{{ booking.slot.examiner.proctor_id || 'EMP' }}<small>{{ day }}</small></div>
+      <div class="small text-secondary">Booking {{ booking.id }}</div>
+    </div>
+  </article>`,
+};
+
 export const StatusBadge = {
   props: { status: String, label: String },
   template: `<span class="badge" :class="$f.badgeClass(status)">{{ label || $f.titleCase(status) }}</span>`,
@@ -322,6 +349,6 @@ export const ChartCard = {
 export function registerComponents(app) {
   Object.entries({
     AppNavbar, ToastHost, StatCard, StatusBadge, LoadingBlock, EmptyState, ErrorAlert, PageHeader,
-    ModalDialog, FormField, ChartCard, ThemeToggle,
+    ModalDialog, FormField, ChartCard, ThemeToggle, HallTicket,
   }).forEach(([name, component]) => app.component(name, component));
 }

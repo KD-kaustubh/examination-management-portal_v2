@@ -459,7 +459,172 @@ input::-ms-clear {
   font-weight: 700;
 }
 
+/* The hall ticket: the one bold element. Login card and students' booked slots. */
+.ticket {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  background: var(--emp-surface);
+  border: 1px solid var(--emp-rule);
+  border-radius: 12px;
+}
+
+.ticket-main {
+  padding: 1.25rem 1.5rem;
+  min-width: 0;
+}
+
+.ticket-stub {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  min-width: 9rem;
+  padding: 1.25rem 1rem;
+  border-left: 2px dashed var(--emp-rule);
+  text-align: center;
+}
+
+/* Punched notches where the stub tears off. */
+.ticket-stub::before,
+.ticket-stub::after {
+  content: "";
+  position: absolute;
+  left: -11px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--bs-body-bg);
+  border: 1px solid var(--emp-rule);
+}
+
+.ticket-stub::before {
+  top: -11px;
+}
+
+.ticket-stub::after {
+  bottom: -11px;
+}
+
+.ticket-title {
+  font-family: "Crimson Pro", Georgia, serif;
+  font-size: 1.45rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.ticket-when {
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.stamp {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 5.75rem;
+  height: 5.75rem;
+  border: 3px double var(--emp-red);
+  border-radius: 50%;
+  color: var(--emp-red);
+  font-family: "Crimson Pro", Georgia, serif;
+  font-weight: 700;
+  font-size: 1.5rem;
+  line-height: 1;
+  transform: rotate(-12deg);
+}
+
+.stamp small {
+  font-family: var(--bs-body-font-family);
+  font-size: 0.7rem;
+  font-weight: 700;
+  margin-top: 0.2rem;
+}
+
+.stamp-in {
+  animation: stamp-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1) 250ms both;
+}
+
+@keyframes stamp-in {
+  from {
+    opacity: 0;
+    transform: rotate(-12deg) scale(1.6);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(-12deg) scale(1);
+  }
+}
+
+@media (max-width: 575.98px) {
+  .ticket {
+    grid-template-columns: 1fr;
+  }
+
+  .ticket-main {
+    padding: 1rem 1.1rem;
+  }
+
+  .ticket-stub {
+    flex-direction: row;
+    border-left: 0;
+    border-top: 2px dashed var(--emp-rule);
+    padding: 0.9rem 1.1rem;
+  }
+
+  .ticket-stub::before,
+  .ticket-stub::after {
+    top: -11px;
+    bottom: auto;
+  }
+
+  .ticket-stub::before {
+    left: -11px;
+  }
+
+  .ticket-stub::after {
+    left: auto;
+    right: -11px;
+  }
+
+  .stamp {
+    width: 4.5rem;
+    height: 4.5rem;
+    font-size: 1.2rem;
+  }
+}
+
+/* Login and registration sit on a ruled answer sheet with its red margin line. */
+.answer-sheet {
+  min-height: 100vh;
+  background-color: var(--bs-body-bg);
+  background-image:
+    linear-gradient(to right, transparent 64px, var(--emp-red) 64px, var(--emp-red) 65px, transparent 65px),
+    repeating-linear-gradient(to bottom, transparent 0 31px, var(--emp-sheet-line) 31px 32px);
+}
+
+@media (max-width: 575.98px) {
+  .answer-sheet {
+    background-image: repeating-linear-gradient(to bottom, transparent 0 31px, var(--emp-sheet-line) 31px 32px);
+  }
+}
+
+.auth-title {
+  text-wrap: balance;
+  font-family: "Crimson Pro", Georgia, serif;
+  font-size: 2.1rem;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .stamp-in {
+    animation: none;
+  }
+
   .btn,
   .stat-card {
     transition: none;

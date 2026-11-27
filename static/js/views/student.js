@@ -95,16 +95,13 @@ export const StudentDashboard = {
       </div>
       <div class="row g-3">
         <div class="col-lg-7">
-          <div class="card mb-3"><div class="card-header bg-surface fw-semibold d-flex justify-content-between">Upcoming / booked slots
-            <router-link to="/student/bookings" class="small">All bookings</router-link></div>
-            <ul class="list-group list-group-flush">
-              <li v-for="b in data.upcoming" :key="b.id" class="list-group-item">
-                <div class="d-flex justify-content-between flex-wrap gap-1"><span class="fw-semibold">{{ b.exam.name }}</span><status-badge :status="b.status"></status-badge></div>
-                <div class="small">{{ $f.fmtSlot(b.slot) }} {{ $f.TZ }} · {{ $f.examinerLabel(b.slot.examiner) }}</div>
-                <a v-if="b.slot.meeting_link" class="small" :href="b.slot.meeting_link" target="_blank" rel="noopener">Meeting link</a>
-              </li>
-              <li v-if="!data.upcoming.length" class="list-group-item text-secondary">No upcoming examinations. <router-link to="/student/examinations">Book a slot</router-link></li>
-            </ul>
+          <div class="d-flex justify-content-between align-items-baseline mb-2">
+            <h2 class="h5 mb-0">Your hall tickets</h2>
+            <router-link to="/student/bookings" class="small">All bookings</router-link>
+          </div>
+          <div class="d-grid gap-3 mb-3">
+            <hall-ticket v-for="b in data.upcoming" :key="b.id" :booking="b"></hall-ticket>
+            <empty-state v-if="!data.upcoming.length">No upcoming examinations. <router-link to="/student/examinations">Book a slot</router-link></empty-state>
           </div>
           <div class="card"><div class="card-header bg-surface fw-semibold">Open for booking</div>
             <div class="list-group list-group-flush">
@@ -350,19 +347,11 @@ export const StudentBookings = {
       <h2 class="h5">Upcoming</h2>
       <empty-state v-if="!data.upcoming.length" text="No upcoming bookings."></empty-state>
       <div v-else class="row g-3 mb-4">
-        <div v-for="b in data.upcoming" :key="b.id" class="col-md-6">
-          <div class="card h-100"><div class="card-body">
-            <div class="d-flex justify-content-between"><span class="fw-semibold">{{ b.exam.name }}</span><status-badge :status="b.status"></status-badge></div>
-            <div class="small text-secondary">{{ b.exam.course_code }} · {{ b.exam.exam_type_label }}</div>
-            <div class="mt-2">{{ $f.fmtSlot(b.slot) }} {{ $f.TZ }}</div>
-            <div class="small">Examiner: {{ $f.examinerLabel(b.slot.examiner) }}</div>
-            <a v-if="b.slot.meeting_link" class="small" :href="b.slot.meeting_link" target="_blank" rel="noopener">{{ b.slot.meeting_link }}</a>
-            <div v-if="b.rescheduled_at" class="small text-info-emphasis">Rescheduled by the Admin on {{ $f.fmtDateTime(b.rescheduled_at) }}</div>
-          </div>
-          <div class="card-footer bg-surface">
+        <div v-for="b in data.upcoming" :key="b.id" class="col-xl-6">
+          <hall-ticket :booking="b">
             <button v-if="b.can_cancel" class="btn btn-sm btn-outline-danger" @click="cancel(b)">Cancel booking</button>
             <span v-else class="small text-secondary">{{ b.cancel_block_reason }}</span>
-          </div></div>
+          </hall-ticket>
         </div>
       </div>
       <template v-if="data.waitlist.length">
