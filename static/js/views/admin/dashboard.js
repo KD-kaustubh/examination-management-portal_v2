@@ -4,16 +4,15 @@ import { notify } from "../../store.js";
 
 // Validated categorical slots (fixed order), text and grid tokens.
 const SERIES = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100"];
-const TEXT = "#52514e";
-const GRID = "rgba(0, 0, 0, 0.06)";
+// Text and grid colours come from the theme (chart-card sets Chart.js defaults).
 
 function axes({ horizontal = false } = {}) {
-  const value = { beginAtZero: true, ticks: { precision: 0, color: TEXT }, grid: { color: GRID }, border: { display: false } };
-  const category = { ticks: { color: TEXT, autoSkip: true, maxRotation: 0 }, grid: { display: false } };
+  const value = { beginAtZero: true, ticks: { precision: 0 }, border: { display: false } };
+  const category = { ticks: { autoSkip: true, maxRotation: 0 }, grid: { display: false } };
   return horizontal ? { x: value, y: category } : { x: category, y: value };
 }
 
-const legendBottom = { display: true, position: "bottom", labels: { color: TEXT, boxWidth: 12, usePointStyle: true } };
+const legendBottom = { display: true, position: "bottom", labels: { boxWidth: 12, usePointStyle: true } };
 
 export const AdminDashboard = {
   data: () => ({ stats: null, cache: null, charts: null, error: null, busy: {}, report: null, reportMonth: "" }),
@@ -52,7 +51,7 @@ export const AdminDashboard = {
       const c = this.charts?.examiner_workload;
       if (!c) return null;
       const bar = (label, data, colour) => ({ label, data, backgroundColor: colour, borderRadius: 4, borderSkipped: "start",
-                                              maxBarThickness: 18, borderColor: "#ffffff", borderWidth: { right: 2 } });
+                                              maxBarThickness: 18, borderColor: "--emp-surface", borderWidth: { right: 2 } });
       return {
         type: "bar",
         data: { labels: c.labels, datasets: [bar("Booked students", c.booked, SERIES[0]), bar("Evaluated", c.evaluated, SERIES[1])] },
@@ -64,7 +63,7 @@ export const AdminDashboard = {
       if (!c) return null;
       return {
         type: "doughnut",
-        data: { labels: c.labels, datasets: [{ data: c.values, backgroundColor: SERIES.slice(0, 3), borderColor: "#ffffff", borderWidth: 2 }] },
+        data: { labels: c.labels, datasets: [{ data: c.values, backgroundColor: SERIES.slice(0, 3), borderColor: "--emp-surface", borderWidth: 2 }] },
         options: { cutout: "62%", plugins: { legend: legendBottom } },
       };
     },
@@ -136,7 +135,7 @@ export const AdminDashboard = {
       </div>
 
       <div class="card mb-3">
-        <div class="card-header bg-white fw-semibold">Reports and background jobs</div>
+        <div class="card-header bg-surface fw-semibold">Reports and background jobs</div>
         <div class="card-body">
           <div class="row g-3 align-items-end">
             <div class="col-sm-6 col-lg-3">
@@ -202,7 +201,7 @@ export const AdminSearch = {
     <empty-state v-else-if="empty" text="Nothing matched your search."></empty-state>
     <div v-else-if="results" class="row g-3">
       <div class="col-lg-6">
-        <div class="card h-100"><div class="card-header bg-white fw-semibold">Students ({{ results.students.length }})</div>
+        <div class="card h-100"><div class="card-header bg-surface fw-semibold">Students ({{ results.students.length }})</div>
           <ul class="list-group list-group-flush">
             <li v-for="s in results.students" :key="s.id" class="list-group-item">
               <router-link :to="'/admin/students/' + s.id">{{ s.name }}</router-link> <span class="text-secondary small">{{ s.email }}</span>
@@ -211,7 +210,7 @@ export const AdminSearch = {
           </ul></div>
       </div>
       <div class="col-lg-6">
-        <div class="card h-100"><div class="card-header bg-white fw-semibold">Examiners ({{ results.examiners.length }})</div>
+        <div class="card h-100"><div class="card-header bg-surface fw-semibold">Examiners ({{ results.examiners.length }})</div>
           <ul class="list-group list-group-flush">
             <li v-for="e in results.examiners" :key="e.id" class="list-group-item">
               <router-link :to="'/admin/examiners/' + e.id">{{ e.name }}</router-link> <span class="text-secondary small">{{ e.email }} · {{ e.department || '—' }}</span>
@@ -220,7 +219,7 @@ export const AdminSearch = {
           </ul></div>
       </div>
       <div class="col-lg-6">
-        <div class="card h-100"><div class="card-header bg-white fw-semibold">Examinations ({{ results.examinations.length }})</div>
+        <div class="card h-100"><div class="card-header bg-surface fw-semibold">Examinations ({{ results.examinations.length }})</div>
           <ul class="list-group list-group-flush">
             <li v-for="e in results.examinations" :key="e.id" class="list-group-item d-flex justify-content-between">
               <span><router-link :to="'/admin/examinations/' + e.id">{{ e.name }}</router-link> <span class="text-secondary small">{{ e.course.code }}</span></span>
@@ -230,7 +229,7 @@ export const AdminSearch = {
           </ul></div>
       </div>
       <div class="col-lg-6">
-        <div class="card h-100"><div class="card-header bg-white fw-semibold">Bookings ({{ results.bookings.length }})</div>
+        <div class="card h-100"><div class="card-header bg-surface fw-semibold">Bookings ({{ results.bookings.length }})</div>
           <ul class="list-group list-group-flush">
             <li v-for="b in results.bookings" :key="b.id" class="list-group-item d-flex justify-content-between">
               <span>{{ b.student.name }} · {{ b.exam.name }} <span class="text-secondary small">{{ $f.fmtSlot(b.slot) }}</span></span>

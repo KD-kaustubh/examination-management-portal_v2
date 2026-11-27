@@ -58,9 +58,9 @@ export const AppNavbar = {
     },
   },
   template: `
-  <nav class="navbar navbar-expand-lg navbar-dark bg-primary-emp sticky-top shadow-sm">
+  <nav class="navbar navbar-expand-lg emp-nav sticky-top py-1">
     <div class="container-fluid px-3 px-lg-4">
-      <router-link class="navbar-brand fw-semibold" :to="home">EMP</router-link>
+      <router-link class="navbar-brand" :to="home" aria-label="EMP home">EMP</router-link>
       <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav"
               aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
         <span class="navbar-toggler-icon"></span>
@@ -75,9 +75,9 @@ export const AppNavbar = {
           <input v-model="search" class="form-control form-control-sm" type="search" minlength="2"
                  placeholder="Search students, exams, bookings…" aria-label="Search">
         </form>
-        <div class="dropdown">
-          <button class="btn btn-sm btn-outline-light dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
-            {{ auth.user?.name }} <span class="badge text-bg-light ms-1 text-capitalize">{{ auth.user?.proctor_id || auth.user?.role }}</span>
+        <div class="d-flex align-items-center gap-1 dropdown">
+          <button class="btn btn-sm btn-outline-primary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+            {{ auth.user?.name }} <span class="badge bg-primary-subtle text-primary-emphasis ms-1 text-capitalize">{{ auth.user?.proctor_id || auth.user?.role }}</span>
           </button>
           <ul class="dropdown-menu dropdown-menu-end">
             <li><router-link class="dropdown-item" to="/profile">My profile</router-link></li>
@@ -92,27 +92,33 @@ export const AppNavbar = {
 
 export const ToastHost = {
   data: () => ({ toasts }),
-  methods: { dismiss },
+  methods: {
+    dismiss,
+    toastClass(type) {
+      const colour = type === "error" ? "danger" : type;
+      return `bg-${colour}-subtle text-${colour}-emphasis border-${colour}-subtle`;
+    },
+  },
   template: `
   <div class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index: 1100">
-    <div v-for="t in toasts.items" :key="t.id" class="toast show align-items-center border-0"
-         :class="'text-bg-' + (t.type === 'error' ? 'danger' : t.type)" role="status" aria-live="polite">
+    <div v-for="t in toasts.items" :key="t.id" class="toast show align-items-center border"
+         :class="toastClass(t.type)" role="status" aria-live="polite">
       <div class="d-flex">
-        <div class="toast-body">{{ t.message }}</div>
-        <button type="button" class="btn-close btn-close-white me-2 m-auto" aria-label="Close" @click="dismiss(t.id)"></button>
+        <div class="toast-body fw-bold">{{ t.message }}</div>
+        <button type="button" class="btn-close me-2 m-auto" aria-label="Close" @click="dismiss(t.id)"></button>
       </div>
     </div>
   </div>`,
 };
 
 export const StatCard = {
-  props: { label: String, value: [Number, String], hint: String, tone: { type: String, default: "primary" }, to: [String, Object] },
+  // tone is accepted for older call sites; the figures are all set in the same ink now.
+  props: { label: String, value: [Number, String], hint: String, tone: String, to: [String, Object] },
   template: `
-  <component :is="to ? 'router-link' : 'div'" :to="to" class="card stat-card h-100 text-decoration-none"
-             :style="{ borderLeft: '4px solid var(--bs-' + tone + ')' }">
+  <component :is="to ? 'router-link' : 'div'" :to="to" class="card stat-card h-100 text-decoration-none">
     <div class="card-body py-3">
-      <div class="small text-secondary text-uppercase fw-semibold">{{ label }}</div>
-      <div class="fs-3 fw-bold" :class="'text-' + tone">{{ value ?? '—' }}</div>
+      <div class="stat-value">{{ value ?? '—' }}</div>
+      <div class="stat-label mt-1">{{ label }}</div>
       <div v-if="hint" class="small text-secondary">{{ hint }}</div>
     </div>
   </component>`,
@@ -133,7 +139,7 @@ export const LoadingBlock = {
 
 export const EmptyState = {
   props: { text: String },
-  template: `<div class="text-center text-secondary py-4 border rounded bg-white"><slot>{{ text }}</slot></div>`,
+  template: `<div class="text-center text-secondary py-4 border rounded bg-surface"><slot>{{ text }}</slot></div>`,
 };
 
 export const ErrorAlert = {
@@ -151,7 +157,7 @@ export const PageHeader = {
   template: `
   <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
     <div>
-      <router-link v-if="back" :to="back" class="small text-decoration-none">&larr; Back</router-link>
+      <router-link v-if="back" :to="back" class="small text-decoration-none">Back</router-link>
       <h1 class="h3 mb-0">{{ title }}</h1>
       <div v-if="subtitle" class="text-secondary">{{ subtitle }}</div>
     </div>
@@ -265,16 +271,26 @@ export const ChartCard = {
   methods: {
     render() {
       if (!this.config || !window.Chart) return;
+      const css = getComputedStyle(document.documentElement);
+      // Dataset colours written as "--token" are read from the current theme.
+      const resolve = (value) => (typeof value === "string" && value.startsWith("--") ? css.getPropertyValue(value).trim() : value);
+      window.Chart.defaults.color = css.getPropertyValue("--bs-secondary-color").trim();
+      window.Chart.defaults.borderColor = css.getPropertyValue("--emp-rule").trim();
+      window.Chart.defaults.font.family = css.getPropertyValue("--bs-body-font-family").trim();
+      // Chart.js ignores the system setting by itself.
+      window.Chart.defaults.animation = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? false : { duration: 300 };
+      const datasets = this.config.data.datasets.map((d) => Object.fromEntries(Object.entries(d).map(([k, v]) => [k, resolve(v)])));
       this.chart?.destroy();
       this.chart = new window.Chart(this.$refs.canvas, {
         ...this.config,
+        data: { ...this.config.data, datasets },
         options: { responsive: true, maintainAspectRatio: false, ...(this.config.options || {}) },
       });
     },
   },
   template: `
   <div class="card h-100">
-    <div class="card-header bg-white fw-semibold">{{ title }}</div>
+    <div class="card-header bg-surface fw-semibold">{{ title }}</div>
     <div class="card-body"><div :style="{ height: height + 'px' }"><canvas ref="canvas"></canvas></div></div>
   </div>`,
 };

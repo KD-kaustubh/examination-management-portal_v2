@@ -1,29 +1,350 @@
-/* Small additions on top of Bootstrap 5. */
+/* EMP visual identity on top of Bootstrap 5.3.
+ *
+ * The exam office's own materials: blue-black pen ink on cool answer-sheet
+ * paper, ruled lines for borders, and the examiner's red marking pen, kept
+ * for the hall-ticket stamp and destructive actions only.
+ * Light and dark themes switch through Bootstrap's data-bs-theme.
+ */
 
-.bg-primary-emp {
-  background-color: #1e3a8a;
+:root,
+[data-bs-theme="light"] {
+  --emp-paper: #f5f7f6;
+  --emp-surface: #ffffff;
+  --emp-ink: #1e3a5c;
+  --emp-ink-strong: #14283f;
+  --emp-on-ink: #ffffff;
+  --emp-rule: #d3dde8;
+  --emp-red: #b4372f;
+  --emp-green: #2e7d57;
+  --emp-sheet-line: rgba(30, 58, 92, 0.07);
+
+  --bs-body-font-family: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --bs-body-bg: var(--emp-paper);
+  --bs-body-bg-rgb: 245, 247, 246;
+  --bs-body-color: #1c2430;
+  --bs-body-color-rgb: 28, 36, 48;
+  --bs-emphasis-color: #0f1724;
+  --bs-secondary-rgb: 84, 95, 110;
+  --bs-secondary-color: rgba(28, 36, 48, 0.74);
+  --bs-tertiary-bg: #edf1f4;
+  --bs-border-color: var(--emp-rule);
+  --bs-heading-color: #0f1724;
+
+  --bs-primary: var(--emp-ink);
+  --bs-primary-rgb: 30, 58, 92;
+  --bs-success: var(--emp-green);
+  --bs-success-rgb: 46, 125, 87;
+  --bs-danger: var(--emp-red);
+  --bs-danger-rgb: 180, 55, 47;
+  --bs-link-color: var(--emp-ink);
+  --bs-link-color-rgb: 30, 58, 92;
+  --bs-link-hover-color: var(--emp-ink-strong);
+  --bs-link-hover-color-rgb: 20, 40, 63;
+
+  --bs-primary-bg-subtle: #e3eaf3;
+  --bs-primary-text-emphasis: #16304d;
+  --bs-primary-border-subtle: #b9c9dc;
+  --bs-success-bg-subtle: #e1f1e8;
+  --bs-success-text-emphasis: #1f5a3e;
+  --bs-success-border-subtle: #b5dcc6;
+  --bs-danger-bg-subtle: #f7e4e2;
+  --bs-danger-text-emphasis: #7e2620;
+  --bs-danger-border-subtle: #e8bdb9;
+  --bs-focus-ring-color: rgba(30, 58, 92, 0.35);
+}
+
+[data-bs-theme="dark"] {
+  --emp-paper: #151b26;
+  --emp-surface: #1c2433;
+  --emp-ink: #8eb2e6;
+  --emp-ink-strong: #b4cdf0;
+  --emp-on-ink: #0f1724;
+  --emp-rule: #2f3a4c;
+  --emp-red: #f08a80;
+  --emp-green: #6cc59a;
+  --emp-sheet-line: rgba(142, 178, 230, 0.06);
+
+  --bs-body-bg: var(--emp-paper);
+  --bs-body-bg-rgb: 21, 27, 38;
+  --bs-body-color: #e4e8ee;
+  --bs-body-color-rgb: 228, 232, 238;
+  --bs-emphasis-color: #ffffff;
+  --bs-secondary-rgb: 168, 178, 192;
+  --bs-secondary-color: rgba(228, 232, 238, 0.72);
+  --bs-tertiary-bg: #1a2130;
+  --bs-heading-color: #f2f4f7;
+
+  --bs-primary-rgb: 142, 178, 230;
+  --bs-success-rgb: 108, 197, 154;
+  --bs-danger-rgb: 240, 138, 128;
+  --bs-link-color-rgb: 142, 178, 230;
+  --bs-link-hover-color-rgb: 180, 205, 240;
+
+  --bs-primary-bg-subtle: #1e2d44;
+  --bs-primary-text-emphasis: #b9d0f2;
+  --bs-primary-border-subtle: #2f4a70;
+  --bs-success-bg-subtle: #16302a;
+  --bs-success-text-emphasis: #9adbb9;
+  --bs-success-border-subtle: #25543f;
+  --bs-danger-bg-subtle: #3a1f1e;
+  --bs-danger-text-emphasis: #f7b4ac;
+  --bs-danger-border-subtle: #6b302b;
+  --bs-focus-ring-color: rgba(142, 178, 230, 0.4);
+}
+
+body {
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Serif only for page titles and the numbers that matter. */
+h1,
+.emp-serif {
+  font-family: "Crimson Pro", Georgia, serif;
+}
+
+h1.h3 {
+  font-size: 2rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+}
+
+h2.h5 {
+  font-weight: 700;
+}
+
+.bg-surface {
+  background-color: var(--emp-surface) !important;
+}
+
+/* Surfaces: white sheets on paper, ruled edges, no floating shadows. */
+.card,
+.list-group,
+.dropdown-menu,
+.modal-content {
+  --bs-card-bg: var(--emp-surface);
+  --bs-card-border-color: var(--emp-rule);
+  --bs-card-cap-bg: var(--emp-surface);
+  --bs-list-group-bg: var(--emp-surface);
+  --bs-list-group-border-color: var(--emp-rule);
+  --bs-dropdown-bg: var(--emp-surface);
+  --bs-dropdown-border-color: var(--emp-rule);
+  --bs-modal-bg: var(--emp-surface);
+}
+
+.card {
+  border-radius: 10px;
+}
+
+.shadow-sm {
+  box-shadow: none !important;
+}
+
+.table {
+  --bs-table-bg: var(--emp-surface);
+  --bs-table-border-color: var(--emp-rule);
+  --bs-table-hover-bg: rgba(var(--bs-primary-rgb), 0.05);
+}
+
+.table > :not(caption) > * > * {
+  padding-top: 0.6rem;
+  padding-bottom: 0.6rem;
+}
+
+.emp-thead th {
+  background-color: var(--bs-tertiary-bg);
+  color: var(--bs-secondary-color);
+  font-weight: 700;
+  font-size: 0.85rem;
+  border-bottom: 2px solid var(--emp-rule);
+}
+
+.form-control,
+.form-select {
+  background-color: var(--emp-surface);
+  border-color: var(--emp-rule);
+}
+
+.form-control:focus,
+.form-select:focus,
+.form-check-input:focus {
+  border-color: var(--emp-ink);
+  box-shadow: 0 0 0 0.2rem var(--bs-focus-ring-color);
+}
+
+.form-check-input:checked {
+  background-color: var(--emp-ink);
+  border-color: var(--emp-ink);
+}
+
+/* Buttons in ink, red and green; a small press answers every click. */
+.btn {
+  --bs-btn-font-weight: 700;
+  transition: transform 120ms ease, background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.btn:active {
+  transform: translateY(1px) scale(0.985);
+}
+
+.btn:focus-visible {
+  box-shadow: 0 0 0 0.2rem var(--bs-focus-ring-color);
+}
+
+.btn-primary {
+  --bs-btn-color: var(--emp-on-ink);
+  --bs-btn-bg: var(--emp-ink);
+  --bs-btn-border-color: var(--emp-ink);
+  --bs-btn-hover-color: var(--emp-on-ink);
+  --bs-btn-hover-bg: var(--emp-ink-strong);
+  --bs-btn-hover-border-color: var(--emp-ink-strong);
+  --bs-btn-active-color: var(--emp-on-ink);
+  --bs-btn-active-bg: var(--emp-ink-strong);
+  --bs-btn-active-border-color: var(--emp-ink-strong);
+  --bs-btn-disabled-color: var(--emp-on-ink);
+  --bs-btn-disabled-bg: var(--emp-ink);
+  --bs-btn-disabled-border-color: var(--emp-ink);
+}
+
+.btn-outline-primary {
+  --bs-btn-color: var(--emp-ink);
+  --bs-btn-border-color: var(--emp-ink);
+  --bs-btn-hover-color: var(--emp-on-ink);
+  --bs-btn-hover-bg: var(--emp-ink);
+  --bs-btn-hover-border-color: var(--emp-ink);
+  --bs-btn-active-color: var(--emp-on-ink);
+  --bs-btn-active-bg: var(--emp-ink-strong);
+  --bs-btn-active-border-color: var(--emp-ink-strong);
+  --bs-btn-disabled-color: var(--emp-ink);
+  --bs-btn-disabled-border-color: var(--emp-ink);
+}
+
+.btn-danger,
+.btn-outline-danger:hover,
+.btn-outline-danger:active {
+  --bs-btn-bg: var(--emp-red);
+  --bs-btn-border-color: var(--emp-red);
+  --bs-btn-hover-bg: var(--emp-red);
+  --bs-btn-hover-border-color: var(--emp-red);
+  --bs-btn-active-bg: var(--emp-red);
+  --bs-btn-active-border-color: var(--emp-red);
+  --bs-btn-color: var(--emp-on-ink);
+  --bs-btn-hover-color: var(--emp-on-ink);
+  --bs-btn-active-color: var(--emp-on-ink);
+}
+
+.btn-outline-danger {
+  --bs-btn-color: var(--emp-red);
+  --bs-btn-border-color: var(--emp-red);
+  --bs-btn-hover-bg: var(--emp-red);
+  --bs-btn-hover-border-color: var(--emp-red);
+  --bs-btn-hover-color: var(--emp-on-ink);
+}
+
+.btn-success,
+.btn-outline-success:hover,
+.btn-outline-success:active {
+  --bs-btn-bg: var(--emp-green);
+  --bs-btn-border-color: var(--emp-green);
+  --bs-btn-hover-bg: var(--emp-green);
+  --bs-btn-hover-border-color: var(--emp-green);
+  --bs-btn-active-bg: var(--emp-green);
+  --bs-btn-active-border-color: var(--emp-green);
+  --bs-btn-color: var(--emp-on-ink);
+  --bs-btn-hover-color: var(--emp-on-ink);
+  --bs-btn-active-color: var(--emp-on-ink);
+}
+
+.btn-outline-success {
+  --bs-btn-color: var(--emp-green);
+  --bs-btn-border-color: var(--emp-green);
+  --bs-btn-hover-color: var(--emp-on-ink);
+}
+
+.progress {
+  --bs-progress-bar-bg: var(--emp-ink);
+  --bs-progress-bg: var(--bs-tertiary-bg);
+}
+
+a:focus-visible,
+.nav-link:focus-visible,
+.list-group-item-action:focus-visible {
+  outline: 2px solid var(--emp-ink);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+/* Navbar: a plain sheet with an ink rule along its foot. */
+.emp-nav {
+  --bs-navbar-color: rgba(var(--bs-body-color-rgb), 0.78);
+  --bs-navbar-hover-color: var(--bs-body-color);
+  --bs-navbar-active-color: var(--emp-ink);
+  --bs-navbar-brand-color: var(--emp-ink);
+  --bs-navbar-brand-hover-color: var(--emp-ink);
+  background-color: var(--emp-surface);
+  border-bottom: 3px solid var(--emp-ink);
+}
+
+.emp-nav .navbar-brand {
+  font-family: "Crimson Pro", Georgia, serif;
+  font-size: 1.6rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.emp-nav .nav-link {
+  font-weight: 700;
+}
+
+@media (min-width: 992px) {
+  .emp-nav .nav-link.active {
+    box-shadow: inset 0 -3px 0 var(--emp-ink);
+  }
+}
+
+@media (max-width: 991.98px) {
+  .emp-nav .nav-link.active {
+    box-shadow: inset 3px 0 0 var(--emp-ink);
+    padding-left: 0.75rem;
+  }
 }
 
 .brand-mark {
   width: 56px;
   height: 56px;
-  border-radius: 14px;
-  background: #1e3a8a;
-  color: #fff;
+  border-radius: 12px;
+  background: var(--emp-ink);
+  color: var(--emp-on-ink);
+  font-family: "Crimson Pro", Georgia, serif;
+  font-size: 1.35rem;
   font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: center;
-  letter-spacing: 0.5px;
 }
 
+/* Stat cards: a serif figure and a plain label, like a register total. */
 .stat-card {
   color: inherit;
-  transition: box-shadow 0.15s ease;
+  transition: border-color 150ms ease;
 }
 
 a.stat-card:hover {
-  box-shadow: 0 0.25rem 0.75rem rgba(0, 0, 0, 0.08);
+  border-color: var(--emp-ink);
+}
+
+.stat-value {
+  font-family: "Crimson Pro", Georgia, serif;
+  font-size: 2.4rem;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--bs-heading-color);
+}
+
+.stat-label {
+  font-size: 0.9rem;
+  color: var(--bs-secondary-color);
 }
 
 /* Edge adds its own reveal eye to password inputs; the app's toggle replaces it. */
@@ -43,11 +364,6 @@ input::-ms-clear {
 
 .pre-line {
   white-space: pre-line;
-}
-
-.table > :not(caption) > * > * {
-  padding-top: 0.6rem;
-  padding-bottom: 0.6rem;
 }
 
 /* Examination timeline stepper. */
@@ -76,7 +392,7 @@ input::-ms-clear {
   left: -50%;
   width: 100%;
   height: 2px;
-  background: var(--bs-border-color);
+  background: var(--emp-rule);
   z-index: 0;
 }
 
@@ -88,54 +404,78 @@ input::-ms-clear {
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  border: 2px solid var(--bs-border-color);
-  background: #fff;
+  border: 2px solid var(--emp-rule);
+  background: var(--emp-surface);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-weight: 600;
+  font-weight: 700;
   position: relative;
   z-index: 1;
   margin-bottom: 0.25rem;
 }
 
 .stage.done .stage-dot {
-  background: #1e3a8a;
-  border-color: #1e3a8a;
-  color: #fff;
+  background: var(--emp-ink);
+  border-color: var(--emp-ink);
+  color: var(--emp-on-ink);
 }
 
 .stage.done::before,
 .stage.current::before {
-  background: #1e3a8a;
+  background: var(--emp-ink);
 }
 
 .stage.current .stage-dot {
-  border-color: #1e3a8a;
-  color: #1e3a8a;
-  box-shadow: 0 0 0 4px rgba(30, 58, 138, 0.15);
+  border-color: var(--emp-ink);
+  color: var(--emp-ink);
+  box-shadow: 0 0 0 4px var(--bs-focus-ring-color);
 }
 
 .stage.current {
   color: var(--bs-body-color);
-  font-weight: 600;
+  font-weight: 700;
 }
 
-/* Printing (scorecard, Save as PDF): only the page content. */
+@media (prefers-reduced-motion: reduce) {
+  .btn,
+  .stat-card {
+    transition: none;
+  }
+
+  .btn:active {
+    transform: none;
+  }
+}
+
+/* Printing (scorecard, Save as PDF): only the page content, always on white. */
 @page {
   size: A4;
   margin: 12mm;
 }
 
 @media print {
+  :root,
+  [data-bs-theme] {
+    --emp-surface: #ffffff;
+    --emp-ink: #1e3a5c;
+    --emp-on-ink: #ffffff;
+    --emp-rule: #cfd6de;
+    --bs-body-bg: #ffffff;
+    --bs-body-color: #000000;
+    --bs-heading-color: #000000;
+    --bs-secondary-color: #4a4a4a;
+    --bs-border-color: #cfd6de;
+  }
+
   .navbar,
   .toast-container {
     display: none !important;
   }
 
-  body,
-  body.bg-body-tertiary {
+  body {
     background: #fff !important;
+    color: #000 !important;
   }
 
   main {
@@ -154,6 +494,6 @@ input::-ms-clear {
 
 @media (max-width: 575.98px) {
   h1.h3 {
-    font-size: 1.35rem;
+    font-size: 1.6rem;
   }
 }

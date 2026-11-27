@@ -98,9 +98,9 @@ export const AdminSlots = {
     <error-alert :error="error"></error-alert>
     <loading-block v-if="loading"></loading-block>
     <empty-state v-else-if="!shown.length" text="No slots match."></empty-state>
-    <div v-else class="table-responsive bg-white border rounded">
+    <div v-else class="table-responsive bg-surface border rounded">
       <table class="table table-hover align-middle mb-0">
-        <thead class="table-light"><tr><th>Date &amp; time</th><th>Examination</th><th>Examiner</th><th>Seats</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+        <thead class="emp-thead"><tr><th>Date &amp; time</th><th>Examination</th><th>Examiner</th><th>Seats</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
         <tbody>
           <tr v-for="s in shown" :key="s.id">
             <td class="text-nowrap">{{ $f.fmtSlot(s) }}</td>
@@ -239,9 +239,9 @@ export const AdminBookings = {
     <error-alert :error="error"></error-alert>
     <loading-block v-if="loading"></loading-block>
     <empty-state v-else-if="!shown.length" text="No bookings match."></empty-state>
-    <div v-else class="table-responsive bg-white border rounded">
+    <div v-else class="table-responsive bg-surface border rounded">
       <table class="table table-hover align-middle mb-0">
-        <thead class="table-light"><tr><th>S.No</th><th>Student</th><th>Examination</th><th>Slot</th><th>Examiner</th><th>Evaluation</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+        <thead class="emp-thead"><tr><th>S.No</th><th>Student</th><th>Examination</th><th>Slot</th><th>Examiner</th><th>Evaluation</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
         <tbody>
           <tr v-for="(b, i) in shown" :key="b.id">
             <td class="text-secondary">{{ i + 1 }}</td>
@@ -335,16 +335,16 @@ export const AdminExamResults = {
         <div class="col-6 col-md-3"><stat-card label="Absent" :value="data.stats.absent" tone="danger"></stat-card></div>
       </div>
       <empty-state v-if="!data.bookings.length" text="No bookings for this examination."></empty-state>
-      <div v-else class="table-responsive bg-white border rounded">
+      <div v-else class="table-responsive bg-surface border rounded">
         <table class="table align-middle mb-0">
-          <thead class="table-light"><tr><th>Student</th><th>Slot</th><th>Examiner</th><th>Marks</th><th>Evaluation</th><th></th></tr></thead>
+          <thead class="emp-thead"><tr><th>Student</th><th>Slot</th><th>Examiner</th><th>Marks</th><th>Evaluation</th><th></th></tr></thead>
           <tbody><tr v-for="b in data.bookings" :key="b.id">
             <td>{{ b.student.name }}<div class="small text-secondary">{{ b.student.email }}</div></td>
             <td class="small">{{ $f.fmtSlot(b.slot) }}</td>
             <td>{{ b.evaluation?.examiner?.name || b.slot.examiner.name }}</td>
             <td>{{ b.evaluation && b.evaluation.total_marks !== null ? $f.fmtMarks(b.evaluation.total_marks) : '—' }}</td>
             <td><status-badge :status="b.evaluation_status"></status-badge>
-              <span v-if="b.evaluation?.is_absent" class="badge text-bg-danger ms-1">Absent</span></td>
+              <span v-if="b.evaluation?.is_absent" class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle ms-1">Absent</span></td>
             <td class="text-end"><button v-if="b.evaluation" class="btn btn-sm btn-outline-secondary" @click="viewing = b">Details</button></td>
           </tr></tbody>
         </table>
@@ -394,13 +394,13 @@ export const AdminActivity = {
     </div>
     <error-alert :error="error"></error-alert>
     <loading-block v-if="loading"></loading-block>
-    <empty-state v-else-if="!shown.length" text="No activity yet."></empty-state>
-    <div v-else class="table-responsive bg-white border rounded">
+    <empty-state v-else-if="!shown.length" text="Nothing logged yet. Changes such as stage moves, reschedules and publishing results appear here."></empty-state>
+    <div v-else class="table-responsive bg-surface border rounded">
       <table class="table align-middle mb-0">
-        <thead class="table-light"><tr><th>When</th><th>Action</th><th>Details</th><th>By</th></tr></thead>
+        <thead class="emp-thead"><tr><th>When</th><th>Action</th><th>Details</th><th>By</th></tr></thead>
         <tbody><tr v-for="e in shown" :key="e.id">
           <td class="small text-nowrap">{{ $f.fmtDateTime(e.created_at) }}</td>
-          <td class="text-nowrap"><span class="badge text-bg-light border">{{ $f.titleCase(e.action) }}</span></td>
+          <td class="text-nowrap"><span class="badge bg-body-tertiary text-body border">{{ $f.titleCase(e.action) }}</span></td>
           <td>{{ e.details || '—' }}<div class="small text-secondary font-monospace">{{ e.path }}</div></td>
           <td class="small">{{ e.actor.name }}</td>
         </tr></tbody>

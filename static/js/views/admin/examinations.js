@@ -67,9 +67,9 @@ export const AdminExaminations = {
     <error-alert :error="error"></error-alert>
     <loading-block v-if="loading"></loading-block>
     <empty-state v-else-if="!shown.length" text="No examinations match."></empty-state>
-    <div v-else class="table-responsive bg-white border rounded">
+    <div v-else class="table-responsive bg-surface border rounded">
       <table class="table table-hover align-middle mb-0">
-        <thead class="table-light"><tr>
+        <thead class="emp-thead"><tr>
           <th>Examination</th><th>Type</th><th class="d-none d-lg-table-cell">Slot creation</th>
           <th class="d-none d-lg-table-cell">Booking</th><th>Rubric</th><th>Slots</th><th>Status</th></tr></thead>
         <tbody>
@@ -349,7 +349,7 @@ export const AdminExamDetail = {
             <button v-if="exam.status === 'slot_creation'" class="btn btn-outline-secondary" :disabled="busy" @click="setStatus('draft')">Close slot creation (back to draft)</button>
             <button v-if="exam.status !== 'booking_open'" class="btn btn-success" :disabled="busy" @click="setStatus('booking_open')">Open student booking</button>
             <button v-if="exam.status === 'booking_open'" class="btn btn-warning" :disabled="busy" @click="setStatus('closed')">Close booking</button>
-            <button v-if="exam.status === 'closed'" class="btn btn-dark" :disabled="busy" @click="setStatus('completed')">Mark completed</button>
+            <button v-if="exam.status === 'closed'" class="btn btn-outline-primary" :disabled="busy" @click="setStatus('completed')">Mark completed</button>
             <button v-if="!exam.slot_count" class="btn btn-outline-danger ms-auto" @click="removeExam">Delete examination</button>
           </div>
           <p class="small text-secondary mt-3 mb-0">Examiners can create slots only while the status is <em>Slot creation</em> and the slot window is open.
@@ -383,9 +383,9 @@ export const AdminExamDetail = {
         <div v-if="data.rubric_locked" class="alert alert-info py-2">The rubric is locked because evaluations have started.</div>
         <div v-else-if="remainingWeightage <= 0" class="small text-secondary mb-2">Weightage is at 100%. Lower an existing criterion's weightage to add another.</div>
         <empty-state v-if="!data.criteria.length" text="No criteria yet. Weightages must total exactly 100% before examiners can evaluate."></empty-state>
-        <div v-else class="table-responsive bg-white border rounded">
+        <div v-else class="table-responsive bg-surface border rounded">
           <table class="table align-middle mb-0">
-            <thead class="table-light"><tr><th>Criterion</th><th>Max marks</th><th>Weightage</th><th class="text-end">Actions</th></tr></thead>
+            <thead class="emp-thead"><tr><th>Criterion</th><th>Max marks</th><th>Weightage</th><th class="text-end">Actions</th></tr></thead>
             <tbody>
               <tr v-for="c in data.criteria" :key="c.id">
                 <td><div class="fw-semibold">{{ c.criterion_name }}</div><div class="small text-secondary">{{ c.description }}</div></td>

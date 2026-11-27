@@ -64,7 +64,9 @@ const BADGES = {
 
 export function badgeClass(status) {
   const colour = BADGES[status] || "secondary";
-  return colour === "light" ? "text-bg-light border" : `text-bg-${colour}`;
+  if (colour === "light") return "bg-body-tertiary text-body border";
+  // Quiet tinted badges that keep AA contrast in both themes.
+  return `bg-${colour}-subtle text-${colour}-emphasis border border-${colour}-subtle`;
 }
 
 export const EXAM_TYPES = [

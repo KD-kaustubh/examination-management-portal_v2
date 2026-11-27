@@ -83,13 +83,13 @@ export const AdminExaminers = {
     <error-alert :error="error"></error-alert>
     <loading-block v-if="loading"></loading-block>
     <empty-state v-else-if="!shown.length" text="No examiners found."></empty-state>
-    <div v-else class="table-responsive bg-white border rounded">
+    <div v-else class="table-responsive bg-surface border rounded">
       <table class="table table-hover align-middle mb-0">
-        <thead class="table-light"><tr><th>Examiner</th><th class="d-none d-md-table-cell">Department</th><th>Exams</th><th>Slots</th><th>Booked</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+        <thead class="emp-thead"><tr><th>Examiner</th><th class="d-none d-md-table-cell">Department</th><th>Exams</th><th>Slots</th><th>Booked</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
         <tbody>
           <tr v-for="e in shown" :key="e.id">
             <td><router-link :to="'/admin/examiners/' + e.id" class="fw-semibold">{{ e.name }}</router-link>
-              <span class="badge text-bg-light border ms-1">{{ e.proctor_id }}</span><div class="small text-secondary">{{ e.email }}</div></td>
+              <span class="badge bg-body-tertiary text-body border ms-1">{{ e.proctor_id }}</span><div class="small text-secondary">{{ e.email }}</div></td>
             <td class="d-none d-md-table-cell">{{ e.department || '—' }}<div class="small text-secondary">{{ e.designation }}</div></td>
             <td>{{ e.assigned_exams }}</td><td>{{ e.slot_count }}</td><td>{{ e.active_bookings }}</td>
             <td><status-badge :status="e.is_active ? 'active' : 'inactive'" :label="e.is_active ? 'Active' : 'Deactivated'"></status-badge></td>
@@ -167,9 +167,9 @@ export const AdminExaminerDetail = {
       </div>
       <h2 class="h5">Slots</h2>
       <empty-state v-if="!data.slots.length" text="No slots created."></empty-state>
-      <div v-else class="table-responsive bg-white border rounded">
+      <div v-else class="table-responsive bg-surface border rounded">
         <table class="table table-sm align-middle mb-0">
-          <thead class="table-light"><tr><th>Examination</th><th>Date &amp; time</th><th>Seats</th><th>Status</th></tr></thead>
+          <thead class="emp-thead"><tr><th>Examination</th><th>Date &amp; time</th><th>Seats</th><th>Status</th></tr></thead>
           <tbody><tr v-for="s in data.slots" :key="s.id">
             <td>{{ s.exam_name }} <span class="small text-secondary">{{ s.course_code }}</span></td><td>{{ $f.fmtSlot(s) }}</td>
             <td>{{ s.booked }} / {{ s.capacity }}</td><td><status-badge :status="s.status"></status-badge></td>
@@ -258,9 +258,9 @@ Asha Rao,asha@example.com,9876500001,BS Data Science</pre>
     <error-alert :error="error"></error-alert>
     <loading-block v-if="loading"></loading-block>
     <empty-state v-else-if="!shown.length" text="No students found."></empty-state>
-    <div v-else class="table-responsive bg-white border rounded">
+    <div v-else class="table-responsive bg-surface border rounded">
       <table class="table table-hover align-middle mb-0">
-        <thead class="table-light"><tr><th>S.No</th><th>Student</th><th class="d-none d-md-table-cell">Programme</th><th>Bookings</th><th class="d-none d-md-table-cell">Registered</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+        <thead class="emp-thead"><tr><th>S.No</th><th>Student</th><th class="d-none d-md-table-cell">Programme</th><th>Bookings</th><th class="d-none d-md-table-cell">Registered</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
         <tbody>
           <tr v-for="(s, i) in shown" :key="s.id">
             <td class="text-secondary">{{ i + 1 }}</td>
@@ -295,9 +295,9 @@ export const AdminStudentDetail = {
       <page-header :title="data.student.name" :subtitle="'Student ID ' + data.student.id + ' · ' + data.student.email" back="/admin/students"></page-header>
       <h2 class="h5">Examination history</h2>
       <empty-state v-if="!data.bookings.length" text="No bookings yet."></empty-state>
-      <div v-else class="table-responsive bg-white border rounded">
+      <div v-else class="table-responsive bg-surface border rounded">
         <table class="table align-middle mb-0">
-          <thead class="table-light"><tr><th>S.No</th><th>Examination</th><th>Slot</th><th>Examiner</th><th>Marks</th><th>Status</th></tr></thead>
+          <thead class="emp-thead"><tr><th>S.No</th><th>Examination</th><th>Slot</th><th>Examiner</th><th>Marks</th><th>Status</th></tr></thead>
           <tbody><tr v-for="(b, i) in data.bookings" :key="b.id">
             <td class="text-secondary">{{ i + 1 }}</td>
             <td>{{ b.exam.name }}<div class="small text-secondary">{{ b.exam.course_code }}</div></td>

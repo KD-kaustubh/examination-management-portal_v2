@@ -95,7 +95,7 @@ export const StudentDashboard = {
       </div>
       <div class="row g-3">
         <div class="col-lg-7">
-          <div class="card mb-3"><div class="card-header bg-white fw-semibold d-flex justify-content-between">Upcoming / booked slots
+          <div class="card mb-3"><div class="card-header bg-surface fw-semibold d-flex justify-content-between">Upcoming / booked slots
             <router-link to="/student/bookings" class="small">All bookings</router-link></div>
             <ul class="list-group list-group-flush">
               <li v-for="b in data.upcoming" :key="b.id" class="list-group-item">
@@ -106,7 +106,7 @@ export const StudentDashboard = {
               <li v-if="!data.upcoming.length" class="list-group-item text-secondary">No upcoming examinations. <router-link to="/student/examinations">Book a slot</router-link></li>
             </ul>
           </div>
-          <div class="card"><div class="card-header bg-white fw-semibold">Open for booking</div>
+          <div class="card"><div class="card-header bg-surface fw-semibold">Open for booking</div>
             <div class="list-group list-group-flush">
               <router-link v-for="e in data.available_exams" :key="e.id" :to="'/student/examinations/' + e.id" class="list-group-item list-group-item-action">
                 <div class="d-flex justify-content-between"><span class="fw-semibold">{{ e.name }}</span><span class="small">Book by {{ $f.fmtDateTime(e.booking_end) }}</span></div>
@@ -117,7 +117,7 @@ export const StudentDashboard = {
           </div>
         </div>
         <div class="col-lg-5">
-          <div class="card mb-3"><div class="card-header bg-white fw-semibold">Available slots</div>
+          <div class="card mb-3"><div class="card-header bg-surface fw-semibold">Available slots</div>
             <div class="list-group list-group-flush">
               <router-link v-for="s in data.available_slots" :key="s.id" :to="'/student/examinations/' + s.examination_id" class="list-group-item list-group-item-action">
                 <div class="d-flex justify-content-between"><span>{{ $f.fmtSlot(s) }}</span><span class="small text-success">{{ s.available_seats }} seat(s) left</span></div>
@@ -126,7 +126,7 @@ export const StudentDashboard = {
               <div v-if="!data.available_slots.length" class="list-group-item text-secondary">No free slots right now.</div>
             </div>
           </div>
-          <div class="card"><div class="card-header bg-white fw-semibold d-flex justify-content-between">Latest results
+          <div class="card"><div class="card-header bg-surface fw-semibold d-flex justify-content-between">Latest results
             <router-link to="/student/results" class="small">All results</router-link></div>
             <div class="list-group list-group-flush">
               <router-link v-for="r in data.results" :key="r.id" :to="'/student/results/' + r.id" class="list-group-item list-group-item-action">
@@ -198,7 +198,7 @@ export const StudentExams = {
             <div class="small">Booking: {{ $f.fmtDateTime(e.booking_start) }} → {{ $f.fmtDateTime(e.booking_end) }}</div>
             <div v-if="e.my_booking" class="small mt-2 text-success fw-semibold">You have a {{ e.my_booking.status }} booking.</div>
           </div>
-          <div class="card-footer bg-white">
+          <div class="card-footer bg-surface">
             <router-link :to="'/student/examinations/' + e.id" class="btn btn-sm" :class="e.bookable && !e.my_booking ? 'btn-primary' : 'btn-outline-secondary'">
               {{ e.bookable && !e.my_booking ? 'View slots & book' : 'View details' }}</router-link>
           </div>
@@ -359,7 +359,7 @@ export const StudentBookings = {
             <a v-if="b.slot.meeting_link" class="small" :href="b.slot.meeting_link" target="_blank" rel="noopener">{{ b.slot.meeting_link }}</a>
             <div v-if="b.rescheduled_at" class="small text-info-emphasis">Rescheduled by the Admin on {{ $f.fmtDateTime(b.rescheduled_at) }}</div>
           </div>
-          <div class="card-footer bg-white">
+          <div class="card-footer bg-surface">
             <button v-if="b.can_cancel" class="btn btn-sm btn-outline-danger" @click="cancel(b)">Cancel booking</button>
             <span v-else class="small text-secondary">{{ b.cancel_block_reason }}</span>
           </div></div>
@@ -373,16 +373,16 @@ export const StudentBookings = {
               <div class="fw-semibold">{{ w.slot.exam_name }} <span class="small text-secondary">{{ w.slot.course_code }}</span></div>
               <div class="small">{{ $f.fmtSlot(w.slot) }} {{ $f.TZ }} · {{ $f.examinerLabel(w.slot.examiner) }}</div>
             </div>
-            <span class="badge text-bg-secondary">Number {{ w.position }} in line</span>
+            <span class="badge bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle">Number {{ w.position }} in line</span>
             <button class="btn btn-sm btn-outline-secondary" @click="leaveWaitlist(w)">Leave</button>
           </div>
         </div>
       </template>
       <h2 class="h5">History</h2>
       <empty-state v-if="!data.history.length" text="No past bookings."></empty-state>
-      <div v-else class="table-responsive bg-white border rounded">
+      <div v-else class="table-responsive bg-surface border rounded">
         <table class="table align-middle mb-0">
-          <thead class="table-light"><tr><th>Examination</th><th>Slot</th><th>Examiner</th><th>Booked on</th><th>Evaluation</th><th>Status</th></tr></thead>
+          <thead class="emp-thead"><tr><th>Examination</th><th>Slot</th><th>Examiner</th><th>Booked on</th><th>Evaluation</th><th>Status</th></tr></thead>
           <tbody><tr v-for="b in data.history" :key="b.id">
             <td>{{ b.exam.name }}<div class="small text-secondary">{{ b.exam.course_code }}</div></td>
             <td class="small text-nowrap">{{ $f.fmtSlot(b.slot) }}</td><td>{{ $f.examinerLabel(b.slot.examiner) }}</td>
@@ -410,7 +410,8 @@ export const StudentResults = {
     trendConfig() {
       const rows = [...(this.results || [])].reverse();  // oldest first, so the chart reads left to right
       if (!rows.length) return null;
-      const bar = (label, data, colour) => ({ label, data, backgroundColor: colour, borderRadius: 4, maxBarThickness: 28 });
+      const bar = (label, data, colour) => ({ label, data, backgroundColor: colour, borderRadius: 4, maxBarThickness: 28,
+                                              categoryPercentage: 0.5, barPercentage: 0.9 });  // keep each pair together
       return {
         type: "bar",
         data: {
@@ -439,7 +440,7 @@ export const StudentResults = {
       <div v-for="r in results" :key="r.id" class="col-md-6 col-xl-4">
         <router-link :to="'/student/results/' + r.id" class="card h-100 text-decoration-none text-body">
           <div class="card-body">
-            <div class="fw-semibold">{{ r.exam.name }} <span v-if="r.is_absent" class="badge text-bg-danger">Absent</span></div>
+            <div class="fw-semibold">{{ r.exam.name }} <span v-if="r.is_absent" class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle">Absent</span></div>
             <div class="small text-secondary">{{ r.exam.course_code }} · {{ $f.fmtDate(r.slot.exam_date) }}</div>
             <div class="fs-4 fw-bold mt-2">{{ $f.fmtMarks(r.total_marks) }} <span class="fs-6 text-secondary">/ {{ r.exam.maximum_marks }}</span></div>
             <div class="progress" style="height: 6px"><div class="progress-bar" :style="{ width: r.percentage + '%' }"></div></div>
@@ -476,7 +477,7 @@ export const StudentResultDetail = {
             <div class="small text-secondary text-uppercase">Total marks</div>
             <div class="display-6 fw-bold text-primary">{{ $f.fmtMarks(result.total_marks) }}</div>
             <div class="text-secondary">out of {{ result.exam.maximum_marks }} ({{ result.percentage }}%)</div>
-            <div v-if="result.is_absent" class="badge text-bg-danger mt-1">Marked absent</div>
+            <div v-if="result.is_absent" class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle mt-1">Marked absent</div>
             <hr>
             <div class="small">{{ $f.fmtSlot(result.slot) }}</div>
             <div class="small">Examiner: {{ $f.examinerLabel(result.examiner || result.slot.examiner) }}</div>
@@ -484,16 +485,16 @@ export const StudentResultDetail = {
           </div></div>
         </div>
         <div class="col-lg-8">
-          <div class="card mb-3"><div class="card-header bg-white fw-semibold">Rubric breakdown</div>
+          <div class="card mb-3"><div class="card-header bg-surface fw-semibold">Rubric breakdown</div>
             <div class="table-responsive"><table class="table mb-0 align-middle">
-              <thead class="table-light"><tr><th>Criterion</th><th class="text-end">Weightage</th><th class="text-end">Marks</th></tr></thead>
+              <thead class="emp-thead"><tr><th>Criterion</th><th class="text-end">Weightage</th><th class="text-end">Marks</th></tr></thead>
               <tbody><tr v-for="s in result.scores" :key="s.criterion_id">
                 <td>{{ s.criterion_name }}<div class="small text-secondary">{{ s.description }}</div></td>
                 <td class="text-end">{{ s.weightage }}%</td><td class="text-end">{{ $f.fmtMarks(s.marks_awarded) }} / {{ s.maximum_marks }}</td>
               </tr></tbody>
             </table></div>
           </div>
-          <div class="card"><div class="card-header bg-white fw-semibold">Examiner feedback</div>
+          <div class="card"><div class="card-header bg-surface fw-semibold">Examiner feedback</div>
             <div class="card-body pre-line">{{ result.remarks || 'No remarks were added.' }}</div></div>
         </div>
       </div>
@@ -555,7 +556,7 @@ export const StudentScorecard = {
           </div>
         </div>
         <table class="table table-bordered align-middle">
-          <thead class="table-light"><tr><th>Criterion</th><th class="text-end">Weightage</th><th class="text-end">Marks</th></tr></thead>
+          <thead class="emp-thead"><tr><th>Criterion</th><th class="text-end">Weightage</th><th class="text-end">Marks</th></tr></thead>
           <tbody>
             <tr v-for="s in result.scores" :key="s.criterion_id">
               <td>{{ s.criterion_name }}<div v-if="s.description" class="small text-secondary">{{ s.description }}</div></td>

@@ -85,9 +85,9 @@ export const AdminCourses = {
     <error-alert :error="error"></error-alert>
     <loading-block v-if="loading"></loading-block>
     <empty-state v-else-if="!shown.length" text="No courses yet. Add your first course."></empty-state>
-    <div v-else class="table-responsive bg-white border rounded">
+    <div v-else class="table-responsive bg-surface border rounded">
       <table class="table table-hover align-middle mb-0">
-        <thead class="table-light"><tr><th>Code</th><th>Name</th><th class="d-none d-md-table-cell">Description</th><th>Exams</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+        <thead class="emp-thead"><tr><th>Code</th><th>Name</th><th class="d-none d-md-table-cell">Description</th><th>Exams</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
         <tbody>
           <tr v-for="c in shown" :key="c.id">
             <td class="fw-semibold">{{ c.code }}</td>
