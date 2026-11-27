@@ -5,7 +5,8 @@
 #
 #  HOW TO RUN (from the project folder)
 #    Git Bash:    ./start_viva.sh
-#    PowerShell:  bash start_viva.sh
+#    PowerShell:  & "C:\Program Files\Git\bin\bash.exe" start_viva.sh
+#                 (plain `bash` in PowerShell is WSL's bash, which can't run this; `sh` doesn't exist)
 #    Other port:  PORT=5001 ./start_viva.sh     (if port 5000 is busy, e.g. MAD1 is running)
 #
 #  WHAT IT OPENS (one Windows Terminal window called "EMP viva", one tab each)

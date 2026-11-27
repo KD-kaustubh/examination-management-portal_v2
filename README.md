@@ -189,7 +189,7 @@ and beat) in separate Windows Terminal tabs, then opens the app and the inbox;
 see the comments at the top of the script for the viva walkthrough:
 
 ```bash
-./start_viva.sh            # Git Bash; from PowerShell: bash start_viva.sh
+./start_viva.sh            # Git Bash; from PowerShell: & "C:\Program Files\Git\bin\bash.exe" start_viva.sh
 ```
 
 Or start each part yourself in its own terminal:
