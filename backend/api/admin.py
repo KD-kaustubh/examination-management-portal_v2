@@ -45,7 +45,6 @@ from backend.models import (
     RubricCriterion,
     User,
     db,
-    utcnow,
 )
 from backend.services import bookings as booking_rules
 from backend.services import evaluations as evaluation_rules
@@ -68,7 +67,10 @@ from backend.utils import (
     field_error,
     id_arg,
     like,
+    local_date_sql,
+    local_midnight_utc,
     not_found,
+    now_local,
     phone_taken,
     query_text,
 )
@@ -123,12 +125,13 @@ def stats():
 
 
 def build_charts():
-    today = utcnow().date()
+    today = now_local().date()
     start = today - timedelta(days=29)
+    booked_on = local_date_sql(Booking.booked_at)
     per_day = dict(
-        db.session.query(func.date(Booking.booked_at), func.count(Booking.id))
-        .filter(Booking.booked_at >= start)
-        .group_by(func.date(Booking.booked_at))
+        db.session.query(booked_on, func.count(Booking.id))
+        .filter(Booking.booked_at >= local_midnight_utc(start))
+        .group_by(booked_on)
         .all()
     )
     days = [start + timedelta(days=i) for i in range(30)]
@@ -834,10 +837,10 @@ def admin_cancel_booking(booking_id):
         raise ApiError("This student's evaluation has already started, so the booking cannot be cancelled.", 409)
     booking_rules.cancel_booking(booking, check_rules=False)
     invalidate_exam(booking.examination_id)
+    queue_task(send_booking_email, booking.id, "cancelled")
     return jsonify(message="Booking cancelled.", booking=booking_json(booking))
 
 
-    queue_task(send_booking_email, booking.id, "cancelled")
 @admin_api.get("/examinations/<int:exam_id>/results")
 def exam_results(exam_id):
     exam = get_or_404(Examination, exam_id, "Examination")
@@ -894,7 +897,7 @@ def search():
 
 def read_month(value):
     if not value:
-        return previous_month(utcnow().date())
+        return previous_month(now_local().date())
     try:
         year, month = (int(part) for part in value.split("-"))
         return date(year, month, 1)

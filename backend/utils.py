@@ -10,6 +10,7 @@ import re
 from datetime import datetime, timedelta
 
 from flask import current_app
+from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 
 from backend.models import User, db, utcnow
@@ -49,6 +50,16 @@ def utc_to_local(value):
 
 def now_local():
     return utc_to_local(utcnow())
+
+
+def local_midnight_utc(day):
+    """The UTC moment a local calendar day starts."""
+    return local_to_utc(datetime.combine(day, datetime.min.time()))
+
+
+def local_date_sql(column):
+    """SQLite date() of a UTC column, shifted to the local calendar day."""
+    return func.date(column, f"{current_app.config['TIMEZONE_OFFSET_MINUTES']:+d} minutes")
 
 
 def iso_local(value):
@@ -213,6 +224,9 @@ def commit_or_error(message):
     except ValueError as exc:  # our own validate_integrity() messages, written for users
         db.session.rollback()
         raise ApiError(f"{message}: {exc}", 409)
+    except IntegrityError:  # the raw text contains the SQL statement, so it is not shown
+        db.session.rollback()
+        raise ApiError(f"{message}: it conflicts with existing data.", 409)
 
 
 def field_error(name, message, status=400):
@@ -224,9 +238,6 @@ def id_arg(args, name):
 
     Anything that is not a sensible id (letters, 19+ digits) becomes 0, which
     matches nothing; SQLite cannot even compare integers that large.
-    except IntegrityError:  # the raw text contains the SQL statement, so it is not shown
-        db.session.rollback()
-        raise ApiError(f"{message}: it conflicts with existing data.", 409)
     """
     value = (args.get(name) or "").strip()
     if not value:

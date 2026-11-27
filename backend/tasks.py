@@ -11,7 +11,7 @@ import logging
 import os
 import time
 import uuid
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 
 import redis
 from celery import shared_task
@@ -36,7 +36,7 @@ from backend.models import (
     utcnow,
 )
 from backend.services.windows import slot_has_started
-from backend.utils import display_local, now_local
+from backend.utils import display_local, local_midnight_utc, now_local
 
 log = logging.getLogger(__name__)
 
@@ -156,7 +156,8 @@ def next_month(month):
 
 def monthly_stats(month):
     start, end = month, next_month(month)
-    start_dt, end_dt = datetime.combine(start, datetime.min.time()), datetime.combine(end, datetime.min.time())
+    # exam_date is a local date; the *_at columns are UTC, so compare them with local midnights.
+    start_dt, end_dt = local_midnight_utc(start), local_midnight_utc(end)
     in_month = (ExaminationSlot.exam_date >= start) & (ExaminationSlot.exam_date < end)
 
     completed = (

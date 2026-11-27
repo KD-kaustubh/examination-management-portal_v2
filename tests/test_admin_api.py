@@ -1,8 +1,9 @@
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 
 from helpers import hours_from_now, local_iso, login
 
-from backend.models import Evaluation, Examination, db, utcnow
+from backend.models import Booking, Evaluation, Examination, db, utcnow
+from backend.utils import now_local
 
 
 def exam_payload(course_id, **overrides):
@@ -312,3 +313,15 @@ def test_opening_and_closing_stages_moves_the_windows(app, client, admin_h, exam
     response = client.patch(status_url, headers=admin_h, json={"status": "booking_open"})
     assert response.status_code == 409
     assert "Set a later closing time" in response.get_json()["error"]
+
+
+def test_booking_trend_uses_local_days(app, client, admin_h, setup_exam, book):
+    ids = setup_exam(slots=[("examiner", 3, "10:00", 2)])
+    booking_id = book(ids["slots"][0])
+    with app.app_context():
+        local_today = now_local().date()
+        # 00:30 local today is still "yesterday" in UTC.
+        db.session.get(Booking, booking_id).booked_at = datetime.combine(local_today, time(0, 30)) - timedelta(minutes=330)
+        db.session.commit()
+    trend = client.get("/api/admin/charts", headers=admin_h).get_json()["booking_trend"]
+    assert trend["labels"][-1] == local_today.strftime("%d %b") and trend["values"][-1] == 1

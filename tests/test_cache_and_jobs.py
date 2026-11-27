@@ -1,6 +1,6 @@
 """Redis cache helpers and Celery jobs (run eagerly in tests)."""
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 import pytest
 import redis
@@ -162,3 +162,14 @@ def test_database_errors_do_not_leak_sql(app):
         with pytest.raises(ApiError) as error:
             commit_or_error("Could not save")
     assert "SQL" not in error.value.message and "UNIQUE" not in error.value.message
+
+
+def test_monthly_report_uses_local_month(app, users, setup_exam, book):
+    ids = setup_exam(status="closed", slots=[("examiner", -1, "10:00", 2)])
+    booking_id = book(ids["slots"][0])
+    with app.app_context():
+        # 31 Jan 20:00 UTC is 1 Feb 01:30 IST, so it belongs to February.
+        db.session.get(Booking, booking_id).booked_at = datetime(2026, 1, 31, 20, 0)
+        db.session.commit()
+        assert tasks.monthly_stats(date(2026, 1, 1))["new_bookings"] == 0
+        assert tasks.monthly_stats(date(2026, 2, 1))["new_bookings"] == 1
