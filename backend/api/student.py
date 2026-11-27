@@ -6,7 +6,7 @@ from urllib.parse import urlencode
 
 from flask import Blueprint, current_app, jsonify, request, send_file
 from flask_jwt_extended import current_user
-from sqlalchemy import or_
+from sqlalchemy import func, or_
 
 from backend.api.serializers import booking_json, course_brief, evaluation_json, exam_json, slot_json
 from backend.auth import role_required
@@ -155,7 +155,16 @@ def result_json(evaluation, scores=False):
     data = evaluation_json(evaluation, scores=scores, student_view=True)
     data["exam"] = booking_json(booking, student_view=True)["exam"]
     data["slot"] = slot_json(booking.slot, student_view=True)
-    data["percentage"] = round(evaluation.total_marks / booking.examination.maximum_marks * 100, 1)
+    exam = booking.examination
+    data["percentage"] = round(evaluation.total_marks / exam.maximum_marks * 100, 1)
+    # Present students only, like the Admin's result statistics.
+    average = (
+        db.session.query(func.avg(Evaluation.total_marks))
+        .join(Booking, Evaluation.booking_id == Booking.id)
+        .filter(Booking.examination_id == exam.id, Evaluation.status == "published", Evaluation.is_absent.is_(False))
+        .scalar()
+    )
+    data["class_average_percent"] = round(average / exam.maximum_marks * 100, 1) if average is not None else None
     return data
 
 

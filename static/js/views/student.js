@@ -406,13 +406,36 @@ export const StudentResults = {
       this.error = err.message;
     }
   },
+  computed: {
+    trendConfig() {
+      const rows = [...(this.results || [])].reverse();  // oldest first, so the chart reads left to right
+      if (!rows.length) return null;
+      const bar = (label, data, colour) => ({ label, data, backgroundColor: colour, borderRadius: 4, maxBarThickness: 28 });
+      return {
+        type: "bar",
+        data: {
+          labels: rows.map((r) => r.exam.course_code),
+          datasets: [bar("You", rows.map((r) => r.percentage), "#2a78d6"),
+                     bar("Class average", rows.map((r) => r.class_average_percent), "#eb6834")],
+        },
+        options: {
+          plugins: { legend: { position: "bottom", labels: { boxWidth: 12, usePointStyle: true } },
+                     tooltip: { callbacks: { title: (items) => rows[items[0].dataIndex].exam.name, label: (i) => `${i.dataset.label}: ${i.raw}%` } } },
+          scales: { y: { beginAtZero: true, max: 100, ticks: { callback: (v) => v + "%" } }, x: { grid: { display: false } } },
+        },
+      };
+    },
+  },
   template: `
   <div>
     <page-header title="Results" subtitle="Published results and examiner feedback."></page-header>
     <error-alert :error="error"></error-alert>
     <loading-block v-if="!results && !error"></loading-block>
     <empty-state v-else-if="results && !results.length" text="No results have been published for you yet."></empty-state>
-    <div v-else-if="results" class="row g-3">
+    <div v-if="results && results.length" class="mb-3">
+      <chart-card title="Your performance vs the class average (%)" :config="trendConfig" :height="220"></chart-card>
+    </div>
+    <div v-if="results && results.length" class="row g-3">
       <div v-for="r in results" :key="r.id" class="col-md-6 col-xl-4">
         <router-link :to="'/student/results/' + r.id" class="card h-100 text-decoration-none text-body">
           <div class="card-body">
@@ -420,6 +443,7 @@ export const StudentResults = {
             <div class="small text-secondary">{{ r.exam.course_code }} · {{ $f.fmtDate(r.slot.exam_date) }}</div>
             <div class="fs-4 fw-bold mt-2">{{ $f.fmtMarks(r.total_marks) }} <span class="fs-6 text-secondary">/ {{ r.exam.maximum_marks }}</span></div>
             <div class="progress" style="height: 6px"><div class="progress-bar" :style="{ width: r.percentage + '%' }"></div></div>
+            <div v-if="r.class_average_percent !== null" class="small text-secondary mt-1">Class average {{ r.class_average_percent }}%</div>
             <div class="small text-secondary mt-2 text-truncate">{{ r.remarks || 'No remarks' }}</div>
           </div>
         </router-link>

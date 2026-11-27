@@ -261,3 +261,14 @@ def test_booking_emails_carry_a_calendar_invite(client, student_h, setup_exam, o
     cancelled = next(m for m in outbox if m["Subject"].startswith("Booking cancelled"))
     invite = next(p for p in cancelled.iter_attachments() if p.get_filename() == "examination.ics").get_content()
     assert "METHOD:CANCEL" in invite and "STATUS:CANCELLED" in invite
+
+
+def test_results_include_the_class_average(client, admin_h, examiner_h, student_h, setup_exam, book):
+    ids = setup_exam(status="closed", slots=[("examiner", -1, "10:00", 3)])
+    concepts, communication = ids["criteria"]
+    mine, other = book(ids["slots"][0], "student"), book(ids["slots"][0], "student2")
+    client.put(f"/api/examiner/bookings/{other}/evaluation", headers=examiner_h,
+               json={"scores": {str(concepts): 5, str(communication): 0}, "submit": True})  # 30 / 100
+    evaluate_and_publish(client, admin_h, examiner_h, ids, mine)  # 100 / 100
+    result = client.get("/api/student/results", headers=student_h).get_json()["results"][0]
+    assert result["percentage"] == 100.0 and result["class_average_percent"] == 65.0
