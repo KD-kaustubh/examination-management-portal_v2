@@ -41,7 +41,9 @@ async function request(method, url, body, { raw = false } = {}) {
     if (response.status === 401 && auth.token && !url.startsWith("/auth/login")) {
       onUnauthorized(data.error);
     }
-    throw new ApiError(response.status, data.error || `Request failed (${response.status}).`, data.errors || {});
+    const error = new ApiError(response.status, data.error || `Request failed (${response.status}).`, data.errors || {});
+    error.data = data;  // the full body, for errors with extra detail (e.g. CSV import rows)
+    throw error;
   }
   return data;
 }

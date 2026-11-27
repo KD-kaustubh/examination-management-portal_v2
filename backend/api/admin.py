@@ -1,6 +1,9 @@
 """Admin API: courses, examinations, rubrics, people, slots, bookings, results, reports."""
 
+import csv
+import io
 import logging
+import secrets
 from datetime import date, timedelta
 
 from flask import Blueprint, current_app, jsonify, request
@@ -8,7 +11,7 @@ from flask_jwt_extended import current_user
 from sqlalchemy import func, or_
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
-from backend.api.auth import read_new_password
+from backend.api.auth import read_new_password, read_profile
 from backend.api.serializers import (
     booking_json,
     course_json,
@@ -64,6 +67,7 @@ from backend.tasks import (
     send_monthly_report,
     send_result_emails,
     send_slot_change_emails,
+    send_welcome_emails,
 )
 from backend.utils import (
     ApiError,
@@ -690,6 +694,57 @@ def get_student(user_id):
     student = get_person(user_id, ROLE_STUDENT)
     bookings = sorted(student.bookings, key=lambda b: b.booked_at, reverse=True)
     return jsonify(student=user_json(student), bookings=[booking_json(b, evaluation=True) for b in bookings])
+
+
+MAX_IMPORT_ROWS = 500
+
+
+@admin_api.post("/students/import")
+def import_students():
+    """Create student accounts from CSV text (name, email, phone, department): every row, or none."""
+    text_value = (request.get_json(silent=True) or {}).get("csv")
+    if not isinstance(text_value, str) or not text_value.strip():
+        raise field_error("csv", "Choose a CSV file.")
+    reader = csv.DictReader(io.StringIO(text_value.lstrip("﻿")))  # Excel adds a byte-order mark
+    columns = {(c or "").strip().lower(): c for c in reader.fieldnames or []}
+    if not {"name", "email"} <= columns.keys():
+        raise ApiError("The CSV needs a header row with at least name and email columns.")
+
+    rows, problems, emails, phones = [], [], set(), set()
+    for number, raw in enumerate(reader, start=2):  # the header is row 1
+        if len(rows) + len(problems) >= MAX_IMPORT_ROWS:
+            raise ApiError(f"At most {MAX_IMPORT_ROWS} students can be imported at once.")
+        payload = Payload({key: raw.get(original) for key, original in columns.items()})
+        fields, email = read_profile(payload), payload.email("email")
+        if email in emails:
+            payload.error("email", "This email appears twice in the file.")
+        elif email and User.query.filter_by(email=email).first() is not None:
+            payload.error("email", "An account with this email already exists.")
+        if fields["phone"] in phones:
+            payload.error("phone", "This phone number appears twice in the file.")
+        elif phone_taken(fields["phone"]):
+            payload.error("phone", "This phone number is already used by another account.")
+        emails.add(email)
+        if fields["phone"]:
+            phones.add(fields["phone"])
+        if payload.errors:
+            problems.append({"row": number, "errors": payload.errors})
+        else:
+            rows.append(dict(fields, email=email))
+    if problems:
+        return jsonify(error=f"{len(problems)} row(s) need fixing, so no students were imported.", rows=problems), 400
+    if not rows:
+        raise ApiError("The CSV has no student rows.")
+
+    # A random password nobody knows; the welcome email job replaces it with one it sends.
+    students = [User(role=ROLE_STUDENT, password=secrets.token_urlsafe(16), **row) for row in rows]
+    db.session.add_all(students)
+    commit_or_error("Could not import the students")
+    ids = [s.id for s in students]
+    if queue_task(send_welcome_emails, ids) is None:
+        send_welcome_emails(ids)  # no worker: send them now so the students can still log in
+    invalidate_stats()
+    return jsonify(message=f"{len(ids)} student(s) imported. Each was emailed a temporary password.", created=len(ids)), 201
 
 
 @admin_api.patch("/students/<int:user_id>/active")

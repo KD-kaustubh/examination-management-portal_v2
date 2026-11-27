@@ -325,3 +325,36 @@ def test_booking_trend_uses_local_days(app, client, admin_h, setup_exam, book):
         db.session.commit()
     trend = client.get("/api/admin/charts", headers=admin_h).get_json()["booking_trend"]
     assert trend["labels"][-1] == local_today.strftime("%d %b") and trend["values"][-1] == 1
+
+
+IMPORT_CSV = "Name,Email,Phone,Department\nAsha Rao,Asha@Example.com,98765 00001,BS Data Science\nVikram Iyer,vikram@example.com,,\n"
+
+
+def test_import_students_from_csv(app, client, admin_h, outbox):
+    response = client.post("/api/admin/students/import", headers=admin_h, json={"csv": IMPORT_CSV})
+    assert response.status_code == 201 and response.get_json()["created"] == 2
+    students = client.get("/api/admin/students?q=example.com", headers=admin_h).get_json()["students"]
+    assert {s["email"] for s in students} >= {"asha@example.com", "vikram@example.com"}
+
+    welcome = next(m for m in outbox if m["To"] == "asha@example.com")
+    body = welcome.get_body(("plain",)).get_content()
+    password = body.split("Temporary password")[1].split()[0]
+    assert login(client, "asha@example.com", password)
+
+
+def test_import_is_all_or_nothing(client, admin_h, users):
+    bad = ("name,email,phone\nGood One,good@example.com,\n,missing-name@example.com,\n"
+           "Dup,student@example.com,\nBad Phone,bp@example.com,123\nTwice,good@example.com,\n")
+    response = client.post("/api/admin/students/import", headers=admin_h, json={"csv": bad})
+    assert response.status_code == 400
+    rows = {e["row"]: e["errors"] for e in response.get_json()["rows"]}
+    assert set(rows) == {3, 4, 5, 6}  # header is row 1
+    assert "name" in rows[3] and "already exists" in rows[4]["email"] and "phone" in rows[5]
+    assert "twice" in rows[6]["email"]
+    students = client.get("/api/admin/students?q=good", headers=admin_h).get_json()["students"]
+    assert students == []
+
+
+def test_import_needs_name_and_email_columns(client, admin_h):
+    response = client.post("/api/admin/students/import", headers=admin_h, json={"csv": "full name,mail\nA,a@b.co\n"})
+    assert response.status_code == 400 and "name" in response.get_json()["error"]

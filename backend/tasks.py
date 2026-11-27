@@ -9,6 +9,7 @@ import csv
 import io
 import logging
 import os
+import secrets
 import time
 import uuid
 from datetime import date, datetime, timedelta
@@ -388,6 +389,26 @@ def calendar_invite(booking, cancelled=False):
 
 def invite_attachment(booking, cancelled=False):
     return ("examination.ics", calendar_invite(booking, cancelled), "text/calendar")
+
+
+@shared_task(name="emp.send_welcome_emails")
+def send_welcome_emails(user_ids):
+    """Give each imported student a temporary password and email it.
+
+    The password is made here, so it never travels through the broker.
+    """
+    for user in User.query.filter(User.id.in_(user_ids)).order_by(User.id):
+        password = secrets.token_urlsafe(9)
+        user.set_password(password)
+        db.session.commit()
+        notice(
+            user.email, "Your EMP student account", "Welcome to the Examination Management Portal",
+            [f"Hi {user.name}, the Admin has created a student account for you.",
+             "Log in with the details below, then change your password under My profile."],
+            rows=[("Email", user.email), ("Temporary password", password)],
+            link=app_url("/login"),
+        )
+    return len(user_ids)
 
 
 BOOKING_SUBJECTS = {

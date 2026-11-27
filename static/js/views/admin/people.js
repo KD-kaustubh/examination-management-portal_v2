@@ -182,11 +182,35 @@ export const AdminExaminerDetail = {
 
 export const AdminStudents = {
   mixins: [liveSearch("students", (vm) => vm.q, (s) => [s.name, s.email, s.department, s.phone])],
-  data: () => ({ students: [], loading: true, error: null, q: "", active: "" }),
+  data: () => ({
+    students: [], loading: true, error: null, q: "", active: "",
+    importing: false, importFile: null, importError: null, importRows: [], importBusy: false,
+  }),
   created() {
     this.load();
   },
   methods: {
+    openImport() {
+      Object.assign(this, { importing: true, importFile: null, importError: null, importRows: [] });
+    },
+    async runImport() {
+      if (!this.importFile) {
+        this.importError = "Choose a CSV file.";
+        return;
+      }
+      this.importBusy = true;
+      try {
+        const data = await api.post("/admin/students/import", { csv: await this.importFile.text() });
+        notify(data.message);
+        this.importing = false;
+        this.load();
+      } catch (err) {
+        this.importError = err.message;
+        this.importRows = err.data?.rows || [];
+      } finally {
+        this.importBusy = false;
+      }
+    },
     async load() {
       this.loading = true;
       try {
@@ -204,7 +228,27 @@ export const AdminStudents = {
   },
   template: `
   <div>
-    <page-header title="Students" subtitle="Students register themselves; you can view and deactivate accounts."></page-header>
+    <page-header title="Students" subtitle="Students register themselves or are imported from CSV; you can view and deactivate accounts.">
+      <button class="btn btn-primary" @click="openImport">Import CSV</button>
+    </page-header>
+    <modal-dialog :show="importing" title="Import students from CSV" size="lg" @close="importing = false">
+      <p class="small mb-2">Columns: <code>name</code>, <code>email</code> (required), <code>phone</code>, <code>department</code>.
+        Each student is emailed a temporary password. If any row has a problem, nothing is imported.</p>
+      <pre class="small bg-body-tertiary border rounded p-2 mb-3">name,email,phone,department
+Asha Rao,asha@example.com,9876500001,BS Data Science</pre>
+      <input type="file" accept=".csv,text/csv" class="form-control" aria-label="CSV file" @change="importFile = $event.target.files[0] || null">
+      <div v-if="importError" class="alert alert-danger mt-3 mb-0 py-2">{{ importError }}</div>
+      <div v-if="importRows.length" class="table-responsive mt-2">
+        <table class="table table-sm mb-0"><thead><tr><th>Row</th><th>Problem</th></tr></thead>
+          <tbody><tr v-for="r in importRows" :key="r.row"><td>{{ r.row }}</td>
+            <td><div v-for="(msg, field) in r.errors" :key="field"><span class="fw-semibold">{{ field }}:</span> {{ msg }}</div></td></tr></tbody>
+        </table>
+      </div>
+      <template #footer>
+        <button class="btn btn-outline-secondary" @click="importing = false">Close</button>
+        <button class="btn btn-primary" :disabled="importBusy" @click="runImport">{{ importBusy ? 'Importing…' : 'Import' }}</button>
+      </template>
+    </modal-dialog>
     <form class="row g-2 mb-3" @submit.prevent="load">
       <div class="col-sm-6 col-lg-4"><input v-model="q" type="search" class="form-control" placeholder="Search name, email, phone"></div>
       <div class="col-sm-4 col-lg-3"><select v-model="active" class="form-select" @change="load">
