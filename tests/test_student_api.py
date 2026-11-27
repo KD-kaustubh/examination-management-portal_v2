@@ -246,3 +246,18 @@ def test_stale_export_does_not_block_new_ones(app, client, users, student_h):
     assert job["id"] != stuck_id
     with app.app_context():
         assert db.session.get(ExportJob, stuck_id).status == "failed"
+
+
+def test_booking_emails_carry_a_calendar_invite(client, student_h, setup_exam, outbox):
+    ids = setup_exam(slots=[("examiner", 3, "10:00", 2)])
+    booking = client.post(f"/api/student/slots/{ids['slots'][0]}/book", headers=student_h).get_json()["booking"]
+    confirmed = next(m for m in outbox if m["Subject"].startswith("Booking confirmed"))
+    invite = next(p for p in confirmed.iter_attachments() if p.get_filename() == "examination.ics").get_content()
+    assert "METHOD:PUBLISH" in invite and f"UID:booking-{booking['id']}@emp" in invite
+    assert "DTSTART:" in invite and "T043000Z" in invite  # 10:00 IST is 04:30 UTC
+    assert "Proctor P" in invite and "Exa Miner" not in invite
+
+    client.post(f"/api/student/bookings/{booking['id']}/cancel", headers=student_h)
+    cancelled = next(m for m in outbox if m["Subject"].startswith("Booking cancelled"))
+    invite = next(p for p in cancelled.iter_attachments() if p.get_filename() == "examination.ics").get_content()
+    assert "METHOD:CANCEL" in invite and "STATUS:CANCELLED" in invite

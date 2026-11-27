@@ -11,7 +11,7 @@ import logging
 import os
 import time
 import uuid
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 import redis
 from celery import shared_task
@@ -36,7 +36,7 @@ from backend.models import (
     utcnow,
 )
 from backend.services.windows import slot_has_started
-from backend.utils import display_local, local_midnight_utc, now_local
+from backend.utils import display_local, local_midnight_utc, local_to_utc, now_local
 
 log = logging.getLogger(__name__)
 
@@ -352,6 +352,44 @@ def send_result_emails(exam_id):
     return sent
 
 
+def _ics_text(value):
+    return value.replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\n", "\\n")
+
+
+def _ics_fold(line):
+    # RFC 5545: lines longer than 75 characters continue on the next line after a space.
+    parts = [line[i:i + 74] for i in range(0, len(line), 74)] or [""]
+    return "\r\n ".join(parts)
+
+
+def calendar_invite(booking, cancelled=False):
+    """An .ics file for the booking's slot; the same UID updates or cancels it in the calendar."""
+    slot, exam = booking.slot, booking.examination
+    utc = "%Y%m%dT%H%M%SZ"
+    start = local_to_utc(datetime.combine(slot.exam_date, slot.start_time))
+    end = local_to_utc(datetime.combine(slot.exam_date, slot.end_time))
+    now = utcnow()
+    details = f"Examiner: {proctor_label(slot.examiner)}. {exam.instructions or ''}".strip()
+    lines = [
+        "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//EMP//Examination Management Portal//EN",
+        f"METHOD:{'CANCEL' if cancelled else 'PUBLISH'}",
+        "BEGIN:VEVENT",
+        f"UID:booking-{booking.id}@emp",
+        f"SEQUENCE:{int(now.timestamp())}",  # always increases, so calendars take the newest version
+        f"DTSTAMP:{now:{utc}}", f"DTSTART:{start:{utc}}", f"DTEND:{end:{utc}}",
+        f"SUMMARY:{_ics_text(f'{exam.name} ({exam.course.code})')}",
+        f"DESCRIPTION:{_ics_text(details)}",
+        f"LOCATION:{_ics_text(slot.meeting_link or 'Online')}",
+        f"STATUS:{'CANCELLED' if cancelled else 'CONFIRMED'}",
+        "END:VEVENT", "END:VCALENDAR",
+    ]
+    return ("\r\n".join(_ics_fold(line) for line in lines) + "\r\n").encode("utf-8")
+
+
+def invite_attachment(booking, cancelled=False):
+    return ("examination.ics", calendar_invite(booking, cancelled), "text/calendar")
+
+
 BOOKING_SUBJECTS = {
     "booked": ("Booking confirmed", "Your examination slot is booked."),
     "cancelled": ("Booking cancelled", "Your booking has been cancelled and the seat released."),
@@ -371,6 +409,7 @@ def send_booking_email(booking_id, kind):
         rows=[("Examination", f"{exam.name} ({exam.course.code})"), ("When", slot_when(slot)),
               ("Examiner", proctor_label(slot.examiner)), ("Meeting link", slot.meeting_link or "Will be shared by the examiner")],
         link=app_url("/student/bookings"),
+        attachments=[invite_attachment(booking, cancelled=kind == "cancelled")],
     )
     return True
 
@@ -390,6 +429,7 @@ def send_slot_change_emails(slot_id):
             rows=[("Examination", slot.examination.name), ("When", slot_when(slot)),
                   ("Examiner", proctor_label(slot.examiner)), ("Meeting link", slot.meeting_link or "—")],
             link=app_url("/student/bookings"),
+            attachments=[invite_attachment(booking)],
         )
         sent += 1
     return sent
