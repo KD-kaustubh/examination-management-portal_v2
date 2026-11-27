@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>System architecture</title>
+  <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:wght@500;600&family=Atkinson+Hyperlegible:wght@400;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Atkinson Hyperlegible', system-ui, sans-serif;
+      background: #f5f7f6;
+      color: #1c2430;
+      padding: 2.5rem 1.5rem;
+    }
+    .frame { max-width: 1280px; margin: 0 auto; }
+    .eyebrow { font-family: 'Geist Mono', ui-monospace, monospace; font-size: 0.7rem; color: #545f6e; margin-bottom: 0.4rem; }
+    h1 { font-family: 'Crimson Pro', Georgia, serif; font-weight: 600; font-size: 2rem; line-height: 1.15; margin-bottom: 0.4rem; }
+    .lede { color: #545f6e; margin-bottom: 1.25rem; max-width: 70ch; }
+    .scroll { overflow-x: auto; }
+    svg { width: 100%; min-width: 1280px; display: block; }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">EMP V2 · Architecture</p>
+    <h1>System architecture</h1>
+    <p class="lede">The browser talks only to the Flask API. Flask reads and writes SQLite, caches in Redis and queues background work there; the Celery worker sends email, builds exports and reports, and beat schedules the recurring jobs.</p>
+    <div class="scroll">
+    <svg viewBox="0 0 1280 444" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="architecture-title architecture-desc">
+      <title id="architecture-title">System architecture</title>
+      <desc id="architecture-desc">Architecture diagram: Vue single page app calls the Flask API, which uses SQLite and Redis; Celery beat and worker use Redis as broker, the worker writes to SQLite and sends email through SMTP.</desc>
+      <defs>
+        <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#545f6e"/></marker>
+        <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#b4372f"/></marker>
+        <marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/></marker>
+      </defs>
+      <rect width="100%" height="100%" fill="#f5f7f6"/>
+      <line x1="232" y1="104" x2="294" y2="104" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+      <line x1="488" y1="90" x2="806" y2="90" stroke="#545f6e" stroke-width="1.2" marker-end="url(#arrow)"/>
+      <path d="M 488,124 H 584 Q 592,124 592,132 V 258" fill="none" stroke="#545f6e" stroke-width="1.2" marker-end="url(#arrow)"/>
+      <line x1="488" y1="304" x2="550" y2="304" stroke="#545f6e" stroke-width="1.2" marker-end="url(#arrow)"/>
+      <line x1="744" y1="304" x2="806" y2="304" stroke="#545f6e" stroke-width="1.2" marker-end="url(#arrow)"/>
+      <line x1="904" y1="260" x2="904" y2="150" stroke="#545f6e" stroke-width="1.2" marker-end="url(#arrow)"/>
+      <line x1="1000" y1="304" x2="1062" y2="304" stroke="#545f6e" stroke-width="1.2" marker-end="url(#arrow)"/>
+      <rect x="234" y="83" width="60" height="12" rx="2" fill="#f5f7f6"/>
+      <text x="264.0" y="92" fill="#2e5aa8" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">JSON + JWT</text>
+      <rect x="618" y="69" width="60" height="12" rx="2" fill="#f5f7f6"/>
+      <text x="648.0" y="78" fill="#5b6675" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">SQLALCHEMY</text>
+      <rect x="600" y="191.0" width="74" height="12" rx="2" fill="#f5f7f6"/>
+      <text x="637.24" y="200.0" fill="#5b6675" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">CACHE + TASKS</text>
+      <rect x="495" y="283" width="50" height="12" rx="2" fill="#f5f7f6"/>
+      <text x="520.0" y="292" fill="#5b6675" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">SCHEDULE</text>
+      <rect x="759" y="283" width="35" height="12" rx="2" fill="#f5f7f6"/>
+      <text x="776.0" y="292" fill="#5b6675" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">TASKS</text>
+      <rect x="912" y="199.0" width="70" height="12" rx="2" fill="#f5f7f6"/>
+      <text x="946.76" y="208.0" fill="#5b6675" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">READ / WRITE</text>
+      <rect x="1015" y="283" width="35" height="12" rx="2" fill="#f5f7f6"/>
+      <text x="1032.0" y="292" fill="#5b6675" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">EMAIL</text>
+      <rect x="40" y="60" width="192" height="88" rx="6" fill="#f5f7f6"/>
+      <rect x="40" y="60" width="192" height="88" rx="6" fill="#ffffff" stroke="#2e5aa8" stroke-width="1"/>
+      <rect x="48" y="68" width="32" height="12" rx="2" fill="none" stroke="#545f6e" stroke-width="0.8"/>
+      <text x="64.0" y="77" fill="#545f6e" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">USER</text>
+      <text x="136.0" y="108" fill="#1c2430" font-size="14" font-family="'Atkinson Hyperlegible', system-ui, sans-serif" text-anchor="middle" font-weight="700">Vue 3 single page</text>
+      <text x="136.0" y="126" fill="#545f6e" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">browser · Bootstrap 5.3</text>
+      <rect x="296" y="60" width="192" height="88" rx="6" fill="#f5f7f6"/>
+      <rect x="296" y="60" width="192" height="88" rx="6" fill="rgba(180,55,47,0.05)" stroke="#b4372f" stroke-width="1"/>
+      <rect x="304" y="68" width="26" height="12" rx="2" fill="none" stroke="#b4372f" stroke-width="0.8"/>
+      <text x="317.0" y="77" fill="#b4372f" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">API</text>
+      <text x="392.0" y="108" fill="#1c2430" font-size="14" font-family="'Atkinson Hyperlegible', system-ui, sans-serif" text-anchor="middle" font-weight="700">Flask API</text>
+      <text x="392.0" y="126" fill="#545f6e" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">/api · JWT · role checks</text>
+      <rect x="808" y="60" width="192" height="88" rx="6" fill="#f5f7f6"/>
+      <rect x="808" y="60" width="192" height="88" rx="6" fill="#edf1f4" stroke="#1e3a5c" stroke-width="1"/>
+      <rect x="816" y="68" width="20" height="12" rx="2" fill="none" stroke="#545f6e" stroke-width="0.8"/>
+      <text x="826.0" y="77" fill="#545f6e" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">DB</text>
+      <text x="904.0" y="108" fill="#1c2430" font-size="14" font-family="'Atkinson Hyperlegible', system-ui, sans-serif" text-anchor="middle" font-weight="700">SQLite</text>
+      <text x="904.0" y="126" fill="#545f6e" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">instance/emp.sqlite3</text>
+      <rect x="296" y="260" width="192" height="88" rx="6" fill="#f5f7f6"/>
+      <rect x="296" y="260" width="192" height="88" rx="6" fill="#ffffff" stroke="#1e3a5c" stroke-width="1"/>
+      <rect x="304" y="268" width="26" height="12" rx="2" fill="none" stroke="#545f6e" stroke-width="0.8"/>
+      <text x="317.0" y="277" fill="#545f6e" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">JOB</text>
+      <text x="392.0" y="308" fill="#1c2430" font-size="14" font-family="'Atkinson Hyperlegible', system-ui, sans-serif" text-anchor="middle" font-weight="700">Celery beat</text>
+      <text x="392.0" y="326" fill="#545f6e" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">daily 18:00 · monthly 1st</text>
+      <rect x="552" y="260" width="192" height="88" rx="6" fill="#f5f7f6"/>
+      <rect x="552" y="260" width="192" height="88" rx="6" fill="rgba(180,55,47,0.05)" stroke="#b4372f" stroke-width="1"/>
+      <rect x="560" y="268" width="38" height="12" rx="2" fill="none" stroke="#b4372f" stroke-width="0.8"/>
+      <text x="579.0" y="277" fill="#b4372f" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">CACHE</text>
+      <text x="648.0" y="308" fill="#1c2430" font-size="14" font-family="'Atkinson Hyperlegible', system-ui, sans-serif" text-anchor="middle" font-weight="700">Redis</text>
+      <text x="648.0" y="326" fill="#545f6e" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">db0 cache · db1–2 Celery</text>
+      <rect x="808" y="260" width="192" height="88" rx="6" fill="#f5f7f6"/>
+      <rect x="808" y="260" width="192" height="88" rx="6" fill="#ffffff" stroke="#1e3a5c" stroke-width="1"/>
+      <rect x="816" y="268" width="26" height="12" rx="2" fill="none" stroke="#545f6e" stroke-width="0.8"/>
+      <text x="829.0" y="277" fill="#545f6e" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">JOB</text>
+      <text x="904.0" y="308" fill="#1c2430" font-size="14" font-family="'Atkinson Hyperlegible', system-ui, sans-serif" text-anchor="middle" font-weight="700">Celery worker</text>
+      <text x="904.0" y="326" fill="#545f6e" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">emails · CSV · reports</text>
+      <rect x="1064" y="260" width="192" height="88" rx="6" fill="#f5f7f6"/>
+      <rect x="1064" y="260" width="192" height="88" rx="6" fill="#f5f7f6" stroke="#545f6e" stroke-width="1" stroke-dasharray="4,3"/>
+      <rect x="1072" y="268" width="26" height="12" rx="2" fill="none" stroke="#545f6e" stroke-width="0.8"/>
+      <text x="1085.0" y="277" fill="#545f6e" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">EXT</text>
+      <text x="1160.0" y="308" fill="#1c2430" font-size="14" font-family="'Atkinson Hyperlegible', system-ui, sans-serif" text-anchor="middle" font-weight="700">SMTP server</text>
+      <text x="1160.0" y="326" fill="#545f6e" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">Mailpit :1025 locally</text>
+      <text x="296" y="172" fill="#5b6675" font-size="9" font-family="'Atkinson Hyperlegible', system-ui, sans-serif" text-anchor="start">Serves index.html (the only Jinja page) and the JSON API.</text>
+      <line x1="40" y1="404" x2="1240" y2="404" stroke="rgba(30,58,92,0.16)" stroke-width="0.8"/>
+      <text x="40" y="422" fill="#5b6675" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start" letter-spacing="0.16em">LEGEND</text>
+      <rect x="120" y="414" width="16" height="10" rx="2" fill="rgba(180,55,47,0.05)" stroke="#b4372f" stroke-width="1"/>
+      <text x="142" y="423" fill="#545f6e" font-size="9" font-family="'Atkinson Hyperlegible', system-ui, sans-serif" text-anchor="start">Core service</text>
+      <rect x="217.2" y="414" width="16" height="10" rx="2" fill="#ffffff" stroke="#1e3a5c" stroke-width="1"/>
+      <text x="239.2" y="423" fill="#545f6e" font-size="9" font-family="'Atkinson Hyperlegible', system-ui, sans-serif" text-anchor="start">Service</text>
+      <rect x="286.4" y="414" width="16" height="10" rx="2" fill="#edf1f4" stroke="#1e3a5c" stroke-width="1"/>
+      <text x="308.4" y="423" fill="#545f6e" font-size="9" font-family="'Atkinson Hyperlegible', system-ui, sans-serif" text-anchor="start">Data store</text>
+      <rect x="372.4" y="414" width="16" height="10" rx="2" fill="#f5f7f6" stroke="#545f6e" stroke-width="1" stroke-dasharray="3,2"/>
+      <text x="394.4" y="423" fill="#545f6e" font-size="9" font-family="'Atkinson Hyperlegible', system-ui, sans-serif" text-anchor="start">External</text>
+      <line x1="447.2" y1="419" x2="471.2" y2="419" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+      <text x="479.2" y="423" fill="#545f6e" font-size="9" font-family="'Atkinson Hyperlegible', system-ui, sans-serif" text-anchor="start">HTTP from the browser</text>
+      <line x1="608.8" y1="419" x2="632.8" y2="419" stroke="#545f6e" stroke-width="1.2" marker-end="url(#arrow)"/>
+      <text x="640.8" y="423" fill="#545f6e" font-size="9" font-family="'Atkinson Hyperlegible', system-ui, sans-serif" text-anchor="start">Internal call</text>
+    </svg>
+    </div>
+  </div>
+</body>
+</html>

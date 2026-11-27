@@ -1,0 +1,1205 @@
+openapi: 3.0.3
+info:
+  title: Examination Management Portal (EMP) API
+  version: "2.0"
+  description: |
+    JSON API behind the Vue frontend. Every endpoint is under `/api`.
+
+    **Authentication.** `POST /auth/login` returns a JWT. Send it on every other
+    request as `Authorization: Bearer <token>`. The token carries the user id and
+    role; the account is reloaded on every request, so a deactivated account or a
+    changed password stops old tokens at once. `POST /auth/logout` revokes the
+    token (kept in SQLite until it would have expired).
+
+    **Roles.** `/admin/*` is Admin-only, `/examiner/*` examiner-only and
+    `/student/*` student-only (403 otherwise).
+
+    **Errors.** Every error is `{"error": "...", "errors": {"field": "..."}}`;
+    `errors` appears only for field-level problems.
+
+    **Times.** Examination windows are exchanged as local wall-clock strings
+    (`YYYY-MM-DDTHH:MM`, IST by default). Slot dates are `YYYY-MM-DD` and times
+    `HH:MM`, also local.
+
+    **Activity log.** Every successful Admin change (non-GET, 2xx) is recorded
+    and listed at `GET /admin/audit`.
+servers:
+  - url: http://127.0.0.1:5000/api
+    description: Local development
+
+tags:
+  - name: Auth
+  - name: Admin – overview
+  - name: Admin – courses
+  - name: Admin – examinations
+  - name: Admin – people
+  - name: Admin – slots and bookings
+  - name: Admin – results and reports
+  - name: Examiner
+  - name: Student
+
+security:
+  - bearerAuth: []
+
+paths:
+  # ---------------------------------------------------------------- Auth
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Register a student account
+      description: Always creates a student; Admin and examiner accounts cannot be created here.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RegisterInput" }
+      responses:
+        "201":
+          description: Account created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  user: { $ref: "#/components/schemas/User" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Log in and receive a JWT
+      description: |
+        After 5 failed attempts for the same email from the same address, login is
+        paused for 15 minutes (429).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, format: password }
+      responses:
+        "200":
+          description: Logged in
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  access_token: { type: string }
+                  user: { $ref: "#/components/schemas/User" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { description: Wrong email or password (same message for both), content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "403": { description: Account deactivated, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "429": { description: Too many failed attempts, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: The logged-in user
+      responses:
+        "200":
+          description: Current user
+          content: { application/json: { schema: { type: object, properties: { user: { $ref: "#/components/schemas/User" } } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    put:
+      tags: [Auth]
+      summary: Update own profile and optionally change password
+      description: A password change ends every other session; the response then carries a fresh `access_token`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProfileInput" }
+      responses:
+        "200":
+          description: Profile updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  user: { $ref: "#/components/schemas/User" }
+                  access_token: { type: string, description: Only when the password was changed }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Revoke the current token
+      responses:
+        "200": { $ref: "#/components/responses/Message" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  # ---------------------------------------------------------------- Admin: overview
+  /admin/stats:
+    get:
+      tags: [Admin – overview]
+      summary: Dashboard totals (cached in Redis) and cache status
+      responses:
+        "200":
+          description: Totals
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  stats: { type: object, additionalProperties: true, description: "courses, active_courses, examinations, examinations_by_status, students, examiners, slots, bookings, completed_bookings, pending_evaluations, published_results" }
+                  cache: { type: object, properties: { up: { type: boolean }, hits: { type: integer }, misses: { type: integer } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /admin/charts:
+    get:
+      tags: [Admin – overview]
+      summary: Chart data (bookings per day, popular examinations, examiner workload, booking status)
+      responses:
+        "200": { description: Chart series, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /admin/search:
+    get:
+      tags: [Admin – overview]
+      summary: Search students, examiners, examinations and bookings
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string, minLength: 2 } }
+      responses:
+        "200":
+          description: Up to 10 matches of each kind
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  students: { type: array, items: { $ref: "#/components/schemas/User" } }
+                  examiners: { type: array, items: { $ref: "#/components/schemas/User" } }
+                  examinations: { type: array, items: { $ref: "#/components/schemas/Examination" } }
+                  bookings: { type: array, items: { $ref: "#/components/schemas/Booking" } }
+        "400": { $ref: "#/components/responses/ValidationError" }
+  /admin/audit:
+    get:
+      tags: [Admin – overview]
+      summary: Activity log of Admin changes, newest first
+      parameters:
+        - { $ref: "#/components/parameters/q" }
+        - { name: action, in: query, schema: { type: string }, description: "Exact action, e.g. `change status`" }
+        - { $ref: "#/components/parameters/limit" }
+      responses:
+        "200":
+          description: Log entries and the distinct actions (for a filter)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  entries: { type: array, items: { $ref: "#/components/schemas/AuditEntry" } }
+                  actions: { type: array, items: { type: string } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  # ---------------------------------------------------------------- Admin: courses
+  /admin/courses:
+    get:
+      tags: [Admin – courses]
+      summary: List courses
+      parameters:
+        - { $ref: "#/components/parameters/q" }
+        - { name: status, in: query, schema: { type: string, enum: [active, archived] } }
+      responses:
+        "200": { description: Courses, content: { application/json: { schema: { type: object, properties: { courses: { type: array, items: { $ref: "#/components/schemas/Course" } } } } } } }
+    post:
+      tags: [Admin – courses]
+      summary: Create a course
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/CourseInput" } } } }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { type: object, properties: { message: { type: string }, course: { $ref: "#/components/schemas/Course" } } } } } }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /admin/courses/{course_id}:
+    parameters: [{ $ref: "#/components/parameters/course_id" }]
+    get:
+      tags: [Admin – courses]
+      summary: A course and its examinations
+      responses:
+        "200": { description: Course, content: { application/json: { schema: { type: object, properties: { course: { $ref: "#/components/schemas/Course" }, examinations: { type: array, items: { $ref: "#/components/schemas/Examination" } } } } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [Admin – courses]
+      summary: Edit, archive or restore a course
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/CourseInput" } } } }
+      responses:
+        "200": { description: Updated, content: { application/json: { schema: { type: object, properties: { message: { type: string }, course: { $ref: "#/components/schemas/Course" } } } } } }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+    delete:
+      tags: [Admin – courses]
+      summary: Delete a course that has no examinations
+      responses:
+        "200": { $ref: "#/components/responses/Message" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  # ---------------------------------------------------------------- Admin: examinations
+  /admin/examinations:
+    get:
+      tags: [Admin – examinations]
+      summary: List examinations
+      parameters:
+        - { $ref: "#/components/parameters/q" }
+        - { $ref: "#/components/parameters/exam_status" }
+        - { $ref: "#/components/parameters/exam_type" }
+        - { name: course_id, in: query, schema: { type: integer } }
+      responses:
+        "200": { description: Examinations, content: { application/json: { schema: { type: object, properties: { examinations: { type: array, items: { $ref: "#/components/schemas/Examination" } } } } } } }
+    post:
+      tags: [Admin – examinations]
+      summary: Create an examination (starts as draft with a 100% "Overall performance" criterion)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ExaminationInput" } } } }
+      responses:
+        "201": { $ref: "#/components/responses/ExaminationResult" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /admin/examinations/{exam_id}:
+    parameters: [{ $ref: "#/components/parameters/exam_id" }]
+    get:
+      tags: [Admin – examinations]
+      summary: Examination with rubric, assigned examiners and slots
+      responses:
+        "200": { description: Examination detail, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [Admin – examinations]
+      summary: Edit an examination
+      description: Course, duration, maximum marks and booking window are locked once evaluations exist.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ExaminationInput" } } } }
+      responses:
+        "200": { $ref: "#/components/responses/ExaminationResult" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+    delete:
+      tags: [Admin – examinations]
+      summary: Delete an examination that has no slots
+      responses:
+        "200": { $ref: "#/components/responses/Message" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /admin/examinations/{exam_id}/status:
+    parameters: [{ $ref: "#/components/parameters/exam_id" }]
+    patch:
+      tags: [Admin – examinations]
+      summary: Move the examination to another stage
+      description: Opening a stage starts its window now; leaving a stage ends its window now.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { $ref: "#/components/schemas/ExamStatus" }
+      responses:
+        "200": { $ref: "#/components/responses/ExaminationResult" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /admin/examinations/{exam_id}/rubric:
+    parameters: [{ $ref: "#/components/parameters/exam_id" }]
+    get:
+      tags: [Admin – examinations]
+      summary: Rubric criteria and total weightage
+      responses:
+        "200": { description: Rubric, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [Admin – examinations]
+      summary: Add a criterion (weightages may not exceed 100%; locked once marking starts)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/CriterionInput" } } } }
+      responses:
+        "201": { $ref: "#/components/responses/CriterionResult" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /admin/rubric/{criterion_id}:
+    parameters: [{ $ref: "#/components/parameters/criterion_id" }]
+    put:
+      tags: [Admin – examinations]
+      summary: Edit a criterion
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/CriterionInput" } } } }
+      responses:
+        "200": { $ref: "#/components/responses/CriterionResult" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+    delete:
+      tags: [Admin – examinations]
+      summary: Delete a criterion
+      responses:
+        "200": { $ref: "#/components/responses/Message" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /admin/examinations/{exam_id}/examiners:
+    parameters: [{ $ref: "#/components/parameters/exam_id" }]
+    post:
+      tags: [Admin – examinations]
+      summary: Assign an active examiner
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [examiner_id], properties: { examiner_id: { type: integer } } } } }
+      responses:
+        "201": { $ref: "#/components/responses/Message" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /admin/examinations/{exam_id}/examiners/{user_id}:
+    parameters: [{ $ref: "#/components/parameters/exam_id" }, { $ref: "#/components/parameters/user_id" }]
+    delete:
+      tags: [Admin – examinations]
+      summary: Unassign an examiner who has no slots in this examination
+      responses:
+        "200": { $ref: "#/components/responses/Message" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  # ---------------------------------------------------------------- Admin: people
+  /admin/examiners:
+    get:
+      tags: [Admin – people]
+      summary: List examiners
+      parameters: [{ $ref: "#/components/parameters/q" }, { $ref: "#/components/parameters/active" }, { $ref: "#/components/parameters/limit" }]
+      responses:
+        "200": { description: Examiners, content: { application/json: { schema: { type: object, properties: { examiners: { type: array, items: { $ref: "#/components/schemas/User" } } } } } } }
+    post:
+      tags: [Admin – people]
+      summary: Create an examiner (gets a permanent proctor ID)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ExaminerInput" } } } }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { type: object, properties: { message: { type: string }, examiner: { $ref: "#/components/schemas/User" } } } } } }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /admin/examiners/{user_id}:
+    parameters: [{ $ref: "#/components/parameters/user_id" }]
+    get:
+      tags: [Admin – people]
+      summary: Examiner with assigned examinations and slots
+      responses:
+        "200": { description: Examiner detail, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [Admin – people]
+      summary: Edit an examiner (password optional)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ExaminerInput" } } } }
+      responses:
+        "200": { description: Updated, content: { application/json: { schema: { type: object, properties: { message: { type: string }, examiner: { $ref: "#/components/schemas/User" } } } } } }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /admin/examiners/{user_id}/active:
+    parameters: [{ $ref: "#/components/parameters/user_id" }]
+    patch:
+      tags: [Admin – people]
+      summary: Activate or deactivate an examiner (refused while they have active bookings)
+      requestBody: { $ref: "#/components/requestBodies/Active" }
+      responses:
+        "200": { $ref: "#/components/responses/Message" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /admin/students:
+    get:
+      tags: [Admin – people]
+      summary: List students with their active booking counts
+      parameters: [{ $ref: "#/components/parameters/q" }, { $ref: "#/components/parameters/active" }, { $ref: "#/components/parameters/limit" }]
+      responses:
+        "200": { description: Students, content: { application/json: { schema: { type: object, properties: { students: { type: array, items: { $ref: "#/components/schemas/User" } } } } } } }
+  /admin/students/import:
+    post:
+      tags: [Admin – people]
+      summary: Import students from CSV text (all rows or none)
+      description: |
+        Columns: `name`, `email` (required), `phone`, `department`; at most 500 rows.
+        Each student is emailed a temporary password by a background job.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [csv]
+              properties:
+                csv: { type: string, example: "name,email,phone,department\nAsha Rao,asha@example.com,9876500001,BS Data Science" }
+      responses:
+        "201": { description: Imported, content: { application/json: { schema: { type: object, properties: { message: { type: string }, created: { type: integer } } } } } }
+        "400":
+          description: Bad header, or rows that need fixing (nothing imported)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error: { type: string }
+                  rows:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        row: { type: integer, description: Line number; the header is row 1 }
+                        errors: { type: object, additionalProperties: { type: string } }
+  /admin/students/{user_id}:
+    parameters: [{ $ref: "#/components/parameters/user_id" }]
+    get:
+      tags: [Admin – people]
+      summary: Student with full booking history
+      responses:
+        "200": { description: Student detail, content: { application/json: { schema: { type: object, properties: { student: { $ref: "#/components/schemas/User" }, bookings: { type: array, items: { $ref: "#/components/schemas/Booking" } } } } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /admin/students/{user_id}/active:
+    parameters: [{ $ref: "#/components/parameters/user_id" }]
+    patch:
+      tags: [Admin – people]
+      summary: Activate or deactivate a student
+      requestBody: { $ref: "#/components/requestBodies/Active" }
+      responses:
+        "200": { $ref: "#/components/responses/Message" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  # ---------------------------------------------------------------- Admin: slots and bookings
+  /admin/slots:
+    get:
+      tags: [Admin – slots and bookings]
+      summary: All slots with filters
+      parameters:
+        - { name: exam_id, in: query, schema: { type: integer } }
+        - { name: examiner_id, in: query, schema: { type: integer } }
+        - { name: status, in: query, schema: { $ref: "#/components/schemas/SlotStatus" } }
+        - { name: date, in: query, schema: { type: string, format: date } }
+        - { $ref: "#/components/parameters/q" }
+        - { $ref: "#/components/parameters/limit" }
+      responses:
+        "200": { description: Slots, content: { application/json: { schema: { type: object, properties: { slots: { type: array, items: { $ref: "#/components/schemas/Slot" } } } } } } }
+        "400": { $ref: "#/components/responses/ValidationError" }
+  /admin/slots/{slot_id}:
+    parameters: [{ $ref: "#/components/parameters/slot_id" }]
+    get:
+      tags: [Admin – slots and bookings]
+      summary: A slot with its bookings and examiners it could move to
+      responses:
+        "200": { description: Slot detail, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [Admin – slots and bookings]
+      summary: Move or resize a slot, even after students booked it
+      description: Booked students are emailed about a time change; a larger capacity books waiting students.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/SlotInput" } } } }
+      responses:
+        "200": { $ref: "#/components/responses/SlotResult" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+    delete:
+      tags: [Admin – slots and bookings]
+      summary: Delete a never-booked slot, or cancel one with history (refused with active bookings)
+      responses:
+        "200": { description: Removed, content: { application/json: { schema: { type: object, properties: { message: { type: string }, outcome: { type: string, enum: [deleted, cancelled] } } } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /admin/slots/{slot_id}/reassign:
+    parameters: [{ $ref: "#/components/parameters/slot_id" }]
+    post:
+      tags: [Admin – slots and bookings]
+      summary: Hand a slot to another assigned examiner (before any evaluation)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [examiner_id], properties: { examiner_id: { type: integer } } } } }
+      responses:
+        "200": { $ref: "#/components/responses/SlotResult" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /admin/bookings:
+    get:
+      tags: [Admin – slots and bookings]
+      summary: All bookings with filters
+      parameters:
+        - { name: status, in: query, schema: { $ref: "#/components/schemas/BookingStatus" } }
+        - { name: exam_id, in: query, schema: { type: integer } }
+        - { name: slot_id, in: query, schema: { type: integer } }
+        - { $ref: "#/components/parameters/q" }
+        - { $ref: "#/components/parameters/limit" }
+      responses:
+        "200": { description: Bookings, content: { application/json: { schema: { type: object, properties: { bookings: { type: array, items: { $ref: "#/components/schemas/Booking" } } } } } } }
+  /admin/bookings/{booking_id}:
+    parameters: [{ $ref: "#/components/parameters/booking_id" }]
+    get:
+      tags: [Admin – slots and bookings]
+      summary: A booking and the slots it can be rescheduled to
+      responses:
+        "200":
+          description: Booking
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  booking: { $ref: "#/components/schemas/Booking" }
+                  reschedule_options: { type: array, items: { $ref: "#/components/schemas/Slot" } }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /admin/bookings/{booking_id}/reschedule:
+    parameters: [{ $ref: "#/components/parameters/booking_id" }]
+    post:
+      tags: [Admin – slots and bookings]
+      summary: Move a booking to another slot of the same examination
+      description: Allowed after booking closes, but not once the slot has started or evaluation began. The freed seat goes to the waitlist.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [slot_id], properties: { slot_id: { type: integer } } } } }
+      responses:
+        "200": { $ref: "#/components/responses/BookingResult" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /admin/bookings/{booking_id}/cancel:
+    parameters: [{ $ref: "#/components/parameters/booking_id" }]
+    post:
+      tags: [Admin – slots and bookings]
+      summary: Cancel a booking (student is emailed; the seat goes to the waitlist)
+      responses:
+        "200": { $ref: "#/components/responses/BookingResult" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  # ---------------------------------------------------------------- Admin: results and reports
+  /admin/examinations/{exam_id}/results:
+    parameters: [{ $ref: "#/components/parameters/exam_id" }]
+    get:
+      tags: [Admin – results and reports]
+      summary: Evaluation progress, marks statistics and why publishing is blocked
+      responses:
+        "200":
+          description: Progress
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  examination: { $ref: "#/components/schemas/Examination" }
+                  counts: { type: object, properties: { eligible: { type: integer }, submitted: { type: integer }, draft: { type: integer }, not_started: { type: integer }, cancelled: { type: integer }, outstanding: { type: integer } } }
+                  stats: { type: object, properties: { evaluated: { type: integer }, absent: { type: integer }, average: { type: number, nullable: true }, highest: { type: number, nullable: true }, lowest: { type: number, nullable: true }, average_percent: { type: number, nullable: true } } }
+                  block_reason: { type: string, nullable: true }
+                  bookings: { type: array, items: { $ref: "#/components/schemas/Booking" } }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /admin/examinations/{exam_id}/publish:
+    parameters: [{ $ref: "#/components/parameters/exam_id" }]
+    post:
+      tags: [Admin – results and reports]
+      summary: Publish results (booking closed and every booking evaluated); students are emailed
+      responses:
+        "200": { $ref: "#/components/responses/ExaminationResult" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /admin/evaluations/{evaluation_id}:
+    parameters: [{ $ref: "#/components/parameters/evaluation_id" }]
+    get:
+      tags: [Admin – results and reports]
+      summary: One evaluation with its scores
+      responses:
+        "200": { description: Evaluation, content: { application/json: { schema: { type: object, properties: { evaluation: { $ref: "#/components/schemas/Evaluation" } } } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /admin/reports/monthly:
+    get:
+      tags: [Admin – results and reports]
+      summary: Preview the monthly report as HTML
+      parameters:
+        - { name: month, in: query, schema: { type: string, example: "2026-10" }, description: "YYYY-MM; default last month" }
+      responses:
+        "200": { description: Report, content: { application/json: { schema: { type: object, properties: { month: { type: string }, html: { type: string } } } } } }
+        "400": { $ref: "#/components/responses/ValidationError" }
+    post:
+      tags: [Admin – results and reports]
+      summary: Email the monthly report to the Admin (Celery job)
+      requestBody:
+        content: { application/json: { schema: { type: object, properties: { month: { type: string, example: "2026-10" } } } } }
+      responses:
+        "202": { $ref: "#/components/responses/Queued" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "503": { $ref: "#/components/responses/WorkerDown" }
+  /admin/jobs/reminders:
+    post:
+      tags: [Admin – results and reports]
+      summary: Send today's/tomorrow's reminder emails now (Celery job)
+      responses:
+        "202": { $ref: "#/components/responses/Queued" }
+        "503": { $ref: "#/components/responses/WorkerDown" }
+
+  # ---------------------------------------------------------------- Examiner
+  /examiner/dashboard:
+    get:
+      tags: [Examiner]
+      summary: Counts, assigned examinations and upcoming slots
+      responses:
+        "200": { description: Dashboard, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /examiner/examinations:
+    get:
+      tags: [Examiner]
+      summary: Examinations assigned to me
+      responses:
+        "200": { description: Examinations, content: { application/json: { schema: { type: object, properties: { examinations: { type: array, items: { $ref: "#/components/schemas/Examination" } } } } } } }
+  /examiner/examinations/{exam_id}:
+    parameters: [{ $ref: "#/components/parameters/exam_id" }]
+    get:
+      tags: [Examiner]
+      summary: An assigned examination with my slots (404 when not assigned)
+      responses:
+        "200": { description: Examination and slots, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /examiner/examinations/{exam_id}/slots:
+    parameters: [{ $ref: "#/components/parameters/exam_id" }]
+    post:
+      tags: [Examiner]
+      summary: Create a slot (only while slot creation is open)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/SlotInput" } } } }
+      responses:
+        "201": { $ref: "#/components/responses/SlotResult" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /examiner/examinations/{exam_id}/slots/bulk:
+    parameters: [{ $ref: "#/components/parameters/exam_id" }]
+    post:
+      tags: [Examiner]
+      summary: Split one time range into back-to-back slots (up to 48; all or none)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/SlotInput"
+                - type: object
+                  properties:
+                    slot_minutes: { type: integer, minimum: 1, description: "Length of each slot; default the examination duration" }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { type: object, properties: { message: { type: string }, slots: { type: array, items: { $ref: "#/components/schemas/Slot" } } } } } } }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /examiner/examinations/{exam_id}/complete:
+    parameters: [{ $ref: "#/components/parameters/exam_id" }]
+    post:
+      tags: [Examiner]
+      summary: Mark all my slots of this examination completed (completes the examination when all are done)
+      responses:
+        "200": { $ref: "#/components/responses/ExaminationResult" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /examiner/examinations/{exam_id}/students:
+    parameters: [{ $ref: "#/components/parameters/exam_id" }]
+    get:
+      tags: [Examiner]
+      summary: Students booked into my slots of this examination
+      responses:
+        "200": { description: Bookings, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /examiner/students:
+    get:
+      tags: [Examiner]
+      summary: Students booked into any of my slots
+      responses:
+        "200": { description: Bookings, content: { application/json: { schema: { type: object, properties: { bookings: { type: array, items: { $ref: "#/components/schemas/Booking" } } } } } } }
+  /examiner/slots/{slot_id}:
+    parameters: [{ $ref: "#/components/parameters/slot_id" }]
+    put:
+      tags: [Examiner]
+      summary: Edit my slot (only capacity once students booked)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/SlotInput" } } } }
+      responses:
+        "200": { $ref: "#/components/responses/SlotResult" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+    delete:
+      tags: [Examiner]
+      summary: Remove my slot while slot creation is open
+      responses:
+        "200": { description: Removed, content: { application/json: { schema: { type: object, properties: { message: { type: string }, outcome: { type: string, enum: [deleted, cancelled] } } } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /examiner/slots/{slot_id}/complete:
+    parameters: [{ $ref: "#/components/parameters/slot_id" }]
+    post:
+      tags: [Examiner]
+      summary: Mark a started slot completed (every booked student evaluated)
+      responses:
+        "200": { $ref: "#/components/responses/SlotResult" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /examiner/bookings/{booking_id}/evaluation:
+    parameters: [{ $ref: "#/components/parameters/booking_id" }]
+    get:
+      tags: [Examiner]
+      summary: Evaluation form data for a student in my slot
+      responses:
+        "200":
+          description: Booking, rubric and current evaluation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  booking: { $ref: "#/components/schemas/Booking" }
+                  examination: { $ref: "#/components/schemas/Examination" }
+                  criteria: { type: array, items: { $ref: "#/components/schemas/Criterion" } }
+                  evaluation: { allOf: [{ $ref: "#/components/schemas/Evaluation" }], nullable: true }
+                  block_reason: { type: string, nullable: true }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [Examiner]
+      summary: Save a draft or submit (the weighted total is computed on the server)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                scores: { type: object, additionalProperties: { type: number, minimum: 0 }, description: "criterion id → marks", example: { "12": 8, "13": 4.5 } }
+                remarks: { type: string, maxLength: 2000 }
+                submit: { type: boolean, default: false }
+      responses:
+        "200": { $ref: "#/components/responses/EvaluationResult" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /examiner/bookings/{booking_id}/absent:
+    parameters: [{ $ref: "#/components/parameters/booking_id" }]
+    post:
+      tags: [Examiner]
+      summary: Mark the student absent (submitted with 0 for every criterion)
+      requestBody:
+        content: { application/json: { schema: { type: object, properties: { remarks: { type: string, maxLength: 2000 } } } } }
+      responses:
+        "200": { $ref: "#/components/responses/EvaluationResult" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  # ---------------------------------------------------------------- Student
+  /student/dashboard:
+    get:
+      tags: [Student]
+      summary: Counts, open examinations and slots, upcoming bookings, latest results
+      responses:
+        "200": { description: Dashboard, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /student/courses:
+    get:
+      tags: [Student]
+      summary: Active courses (for filters)
+      responses:
+        "200": { description: Courses, content: { application/json: { schema: { type: object, properties: { courses: { type: array, items: { $ref: "#/components/schemas/CourseBrief" } } } } } } }
+  /student/examinations:
+    get:
+      tags: [Student]
+      summary: Browse examinations (drafts and archived courses hidden; cached 60 s)
+      parameters:
+        - { $ref: "#/components/parameters/q" }
+        - { name: course_id, in: query, schema: { type: integer } }
+        - { $ref: "#/components/parameters/exam_type" }
+        - { $ref: "#/components/parameters/exam_status" }
+        - { name: bookable, in: query, schema: { type: string, enum: ["1"] }, description: Only examinations open for booking now }
+      responses:
+        "200": { description: Examinations with `my_booking`, content: { application/json: { schema: { type: object, properties: { examinations: { type: array, items: { $ref: "#/components/schemas/Examination" } } } } } } }
+  /student/examinations/{exam_id}:
+    parameters: [{ $ref: "#/components/parameters/exam_id" }]
+    get:
+      tags: [Student]
+      summary: An examination, its bookable slots, my booking and my waitlist places
+      responses:
+        "200":
+          description: Examination
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  examination: { $ref: "#/components/schemas/Examination" }
+                  slots: { type: array, items: { $ref: "#/components/schemas/Slot" } }
+                  my_booking: { allOf: [{ $ref: "#/components/schemas/Booking" }], nullable: true }
+                  my_waitlist: { type: object, additionalProperties: { type: integer }, description: "slot id → position in line" }
+                  block_reason: { type: string, nullable: true }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /student/slots/{slot_id}/book:
+    parameters: [{ $ref: "#/components/parameters/slot_id" }]
+    post:
+      tags: [Student]
+      summary: Book a slot (booking open, seat free, one active booking per examination)
+      responses:
+        "201": { $ref: "#/components/responses/BookingResult" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { description: Database busy; try again, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /student/slots/{slot_id}/waitlist:
+    parameters: [{ $ref: "#/components/parameters/slot_id" }]
+    post:
+      tags: [Student]
+      summary: Join the waitlist of a full slot
+      description: When a seat frees up while booking is open, the first waiting student is booked automatically and emailed.
+      responses:
+        "201": { description: Joined, content: { application/json: { schema: { type: object, properties: { message: { type: string }, position: { type: integer } } } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+    delete:
+      tags: [Student]
+      summary: Leave the waitlist
+      responses:
+        "200": { $ref: "#/components/responses/Message" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /student/bookings:
+    get:
+      tags: [Student]
+      summary: Upcoming bookings, history and waitlist
+      responses:
+        "200":
+          description: Bookings
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  upcoming: { type: array, items: { $ref: "#/components/schemas/Booking" } }
+                  history: { type: array, items: { $ref: "#/components/schemas/Booking" } }
+                  waitlist: { type: array, items: { type: object, properties: { slot: { $ref: "#/components/schemas/Slot" }, position: { type: integer } } } }
+  /student/bookings/{booking_id}/cancel:
+    parameters: [{ $ref: "#/components/parameters/booking_id" }]
+    post:
+      tags: [Student]
+      summary: Cancel my booking before the deadline
+      responses:
+        "200": { $ref: "#/components/responses/BookingResult" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /student/results:
+    get:
+      tags: [Student]
+      summary: My published results with the class average
+      responses:
+        "200": { description: Results, content: { application/json: { schema: { type: object, properties: { results: { type: array, items: { $ref: "#/components/schemas/Result" } } } } } } }
+  /student/results/{evaluation_id}:
+    parameters: [{ $ref: "#/components/parameters/evaluation_id" }]
+    get:
+      tags: [Student]
+      summary: One published result with per-criterion scores
+      responses:
+        "200": { description: Result, content: { application/json: { schema: { type: object, properties: { result: { $ref: "#/components/schemas/Result" } } } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /student/exports:
+    post:
+      tags: [Student]
+      summary: Start a CSV export of my examination history (Celery job)
+      responses:
+        "202": { description: Started (or already running), content: { application/json: { schema: { type: object, properties: { message: { type: string }, export: { $ref: "#/components/schemas/ExportJob" } } } } } }
+        "503": { $ref: "#/components/responses/WorkerDown" }
+  /student/exports/{job_id}:
+    parameters: [{ $ref: "#/components/parameters/job_id" }]
+    get:
+      tags: [Student]
+      summary: Export status (polled by the page)
+      responses:
+        "200": { description: Status, content: { application/json: { schema: { type: object, properties: { export: { $ref: "#/components/schemas/ExportJob" } } } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /student/exports/{job_id}/download:
+    parameters: [{ $ref: "#/components/parameters/job_id" }]
+    get:
+      tags: [Student]
+      summary: Download the finished CSV
+      responses:
+        "200": { description: CSV file, content: { text/csv: { schema: { type: string, format: binary } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+
+  parameters:
+    q: { name: q, in: query, schema: { type: string }, description: Case-insensitive text search }
+    limit: { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 500 } }
+    active: { name: active, in: query, schema: { type: string, enum: ["true", "false"] } }
+    exam_status: { name: status, in: query, schema: { $ref: "#/components/schemas/ExamStatus" } }
+    exam_type: { name: exam_type, in: query, schema: { $ref: "#/components/schemas/ExamType" } }
+    course_id: { name: course_id, in: path, required: true, schema: { type: integer } }
+    exam_id: { name: exam_id, in: path, required: true, schema: { type: integer } }
+    criterion_id: { name: criterion_id, in: path, required: true, schema: { type: integer } }
+    user_id: { name: user_id, in: path, required: true, schema: { type: integer } }
+    slot_id: { name: slot_id, in: path, required: true, schema: { type: integer } }
+    booking_id: { name: booking_id, in: path, required: true, schema: { type: integer } }
+    evaluation_id: { name: evaluation_id, in: path, required: true, schema: { type: integer } }
+    job_id: { name: job_id, in: path, required: true, schema: { type: integer } }
+
+  requestBodies:
+    Active:
+      required: true
+      content: { application/json: { schema: { type: object, required: [active], properties: { active: { type: boolean } } } } }
+
+  responses:
+    Message: { description: Done, content: { application/json: { schema: { $ref: "#/components/schemas/Message" } } } }
+    Queued:
+      description: Job queued for the Celery worker
+      content: { application/json: { schema: { type: object, properties: { message: { type: string }, task_id: { type: string } } } } }
+    WorkerDown: { description: Redis or the Celery worker is not reachable, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    Unauthorized: { description: Missing, expired, revoked or invalid token, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    Forbidden: { description: Wrong role, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    NotFound: { description: Not found (also used for records that belong to someone else), content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    Conflict: { description: A rule refused the change (e.g. slot full, window closed, rubric locked), content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    ValidationError: { description: Invalid fields, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    ExaminationResult: { description: Examination, content: { application/json: { schema: { type: object, properties: { message: { type: string }, examination: { $ref: "#/components/schemas/Examination" } } } } } }
+    CriterionResult: { description: Criterion, content: { application/json: { schema: { type: object, properties: { message: { type: string }, criterion: { $ref: "#/components/schemas/Criterion" } } } } } }
+    SlotResult: { description: Slot, content: { application/json: { schema: { type: object, properties: { message: { type: string }, slot: { $ref: "#/components/schemas/Slot" } } } } } }
+    BookingResult: { description: Booking, content: { application/json: { schema: { type: object, properties: { message: { type: string }, booking: { $ref: "#/components/schemas/Booking" } } } } } }
+    EvaluationResult: { description: Evaluation, content: { application/json: { schema: { type: object, properties: { message: { type: string }, evaluation: { $ref: "#/components/schemas/Evaluation" } } } } } }
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string, example: Please correct the highlighted fields. }
+        errors: { type: object, additionalProperties: { type: string }, example: { email: Enter a valid email address. } }
+    Message:
+      type: object
+      properties:
+        message: { type: string }
+
+    Role: { type: string, enum: [admin, examiner, student] }
+    ExamStatus: { type: string, enum: [draft, slot_creation, booking_open, closed, completed] }
+    ExamType: { type: string, enum: [viva, practical, project_demo, assessment] }
+    SlotStatus: { type: string, enum: [available, full, cancelled, completed] }
+    BookingStatus: { type: string, enum: [booked, completed, cancelled] }
+    LocalDateTime: { type: string, example: "2026-12-01T09:00", description: Local wall-clock time (YYYY-MM-DDTHH:MM) }
+
+    User:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        email: { type: string, format: email }
+        role: { $ref: "#/components/schemas/Role" }
+        is_active: { type: boolean }
+        department: { type: string, nullable: true }
+        phone: { type: string, nullable: true, pattern: "^\\d{10}$" }
+        designation: { type: string, nullable: true }
+        proctor_id: { type: string, nullable: true, example: P139, description: Examiners only }
+        created_at: { $ref: "#/components/schemas/LocalDateTime" }
+    UserBrief:
+      type: object
+      description: Students see only `proctor_id` for an examiner.
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        email: { type: string }
+        proctor_id: { type: string, nullable: true }
+    CourseBrief:
+      type: object
+      properties:
+        id: { type: integer }
+        code: { type: string, example: MAD2 }
+        name: { type: string }
+        status: { type: string, enum: [active, archived] }
+    Course:
+      allOf:
+        - $ref: "#/components/schemas/CourseBrief"
+        - type: object
+          properties:
+            description: { type: string, nullable: true }
+            exam_count: { type: integer }
+            created_at: { $ref: "#/components/schemas/LocalDateTime" }
+    Examination:
+      type: object
+      properties:
+        id: { type: integer }
+        course: { $ref: "#/components/schemas/CourseBrief" }
+        name: { type: string }
+        exam_type: { $ref: "#/components/schemas/ExamType" }
+        exam_type_label: { type: string }
+        duration_minutes: { type: integer }
+        maximum_marks: { type: number }
+        slot_creation_start: { $ref: "#/components/schemas/LocalDateTime" }
+        slot_creation_end: { $ref: "#/components/schemas/LocalDateTime" }
+        booking_start: { $ref: "#/components/schemas/LocalDateTime" }
+        booking_end: { $ref: "#/components/schemas/LocalDateTime" }
+        status: { $ref: "#/components/schemas/ExamStatus" }
+        status_label: { type: string }
+        results_published: { type: boolean }
+        instructions: { type: string, nullable: true }
+        slot_window: { type: string, enum: [not_set, upcoming, open, closed] }
+        booking_window: { type: string, enum: [not_set, upcoming, open, closed] }
+        bookable: { type: boolean }
+        rubric_total: { type: number, description: Admin/examiner views }
+        rubric_ready: { type: boolean }
+        criteria_count: { type: integer }
+        examiner_count: { type: integer }
+        slot_count: { type: integer }
+    Criterion:
+      type: object
+      properties:
+        id: { type: integer }
+        examination_id: { type: integer }
+        criterion_name: { type: string }
+        maximum_marks: { type: number }
+        weightage: { type: number, description: Percentage of the examination total }
+        description: { type: string, nullable: true }
+    Slot:
+      type: object
+      properties:
+        id: { type: integer }
+        examination_id: { type: integer }
+        exam_name: { type: string }
+        course_code: { type: string }
+        examiner: { $ref: "#/components/schemas/UserBrief" }
+        exam_date: { type: string, format: date }
+        start_time: { type: string, example: "10:00" }
+        end_time: { type: string, example: "10:30" }
+        capacity: { type: integer }
+        booked: { type: integer }
+        available_seats: { type: integer }
+        status: { $ref: "#/components/schemas/SlotStatus" }
+        meeting_link: { type: string, nullable: true }
+        notes: { type: string, nullable: true }
+        started: { type: boolean }
+        waitlist_count: { type: integer }
+    Booking:
+      type: object
+      properties:
+        id: { type: integer }
+        status: { $ref: "#/components/schemas/BookingStatus" }
+        booked_at: { $ref: "#/components/schemas/LocalDateTime" }
+        cancelled_at: { allOf: [{ $ref: "#/components/schemas/LocalDateTime" }], nullable: true }
+        rescheduled_at: { allOf: [{ $ref: "#/components/schemas/LocalDateTime" }], nullable: true }
+        student: { $ref: "#/components/schemas/UserBrief" }
+        exam: { type: object, additionalProperties: true, description: "id, name, exam_type, status, course_code, course_name, maximum_marks, duration_minutes, results_published" }
+        slot: { $ref: "#/components/schemas/Slot" }
+        evaluation_status: { type: string, enum: [not_started, draft, submitted, published] }
+        is_active: { type: boolean }
+        can_cancel: { type: boolean, description: Student views }
+        cancel_block_reason: { type: string, nullable: true, description: Student views }
+        evaluation: { allOf: [{ $ref: "#/components/schemas/Evaluation" }], nullable: true, description: Admin views }
+    Evaluation:
+      type: object
+      properties:
+        id: { type: integer }
+        booking_id: { type: integer }
+        status: { type: string, enum: [draft, submitted, published] }
+        total_marks: { type: number, nullable: true }
+        remarks: { type: string, nullable: true }
+        is_absent: { type: boolean }
+        examiner: { $ref: "#/components/schemas/UserBrief" }
+        evaluated_at: { allOf: [{ $ref: "#/components/schemas/LocalDateTime" }], nullable: true }
+        published_at: { allOf: [{ $ref: "#/components/schemas/LocalDateTime" }], nullable: true }
+        scores:
+          type: array
+          items:
+            type: object
+            properties:
+              criterion_id: { type: integer }
+              criterion_name: { type: string }
+              maximum_marks: { type: number }
+              weightage: { type: number }
+              description: { type: string, nullable: true }
+              marks_awarded: { type: number }
+    Result:
+      allOf:
+        - $ref: "#/components/schemas/Evaluation"
+        - type: object
+          properties:
+            exam: { type: object, additionalProperties: true }
+            slot: { $ref: "#/components/schemas/Slot" }
+            percentage: { type: number }
+            class_average_percent: { type: number, nullable: true, description: Present students only }
+    ExportJob:
+      type: object
+      properties:
+        id: { type: integer }
+        status: { type: string, enum: [pending, running, done, failed] }
+        row_count: { type: integer, nullable: true }
+        error: { type: string, nullable: true }
+        created_at: { type: string }
+        ready: { type: boolean }
+    AuditEntry:
+      type: object
+      properties:
+        id: { type: integer }
+        action: { type: string, example: reschedule booking }
+        path: { type: string, example: /api/admin/bookings/12/reschedule }
+        details: { type: string, description: The message the Admin saw }
+        actor: { $ref: "#/components/schemas/UserBrief" }
+        created_at: { $ref: "#/components/schemas/LocalDateTime" }
+
+    RegisterInput:
+      type: object
+      required: [name, email, password, confirm_password]
+      properties:
+        name: { type: string, maxLength: 120 }
+        email: { type: string, format: email }
+        phone: { type: string, description: "10 digits; spaces and dashes allowed" }
+        department: { type: string, maxLength: 120 }
+        password: { type: string, minLength: 8, maxLength: 128 }
+        confirm_password: { type: string }
+    ProfileInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, maxLength: 120 }
+        phone: { type: string }
+        department: { type: string, maxLength: 120 }
+        current_password: { type: string, description: Needed to change the password }
+        new_password: { type: string, minLength: 8, maxLength: 128 }
+        confirm_new_password: { type: string }
+    CourseInput:
+      type: object
+      required: [code, name]
+      properties:
+        code: { type: string, maxLength: 20, pattern: "^[A-Za-z0-9_-]+$" }
+        name: { type: string, maxLength: 200 }
+        description: { type: string, maxLength: 2000 }
+        status: { type: string, enum: [active, archived], default: active }
+    ExaminationInput:
+      type: object
+      required: [course_id, name, exam_type, duration_minutes, maximum_marks]
+      properties:
+        course_id: { type: integer }
+        name: { type: string, maxLength: 200 }
+        exam_type: { $ref: "#/components/schemas/ExamType" }
+        duration_minutes: { type: integer, minimum: 1, maximum: 1440 }
+        maximum_marks: { type: number, exclusiveMinimum: true, minimum: 0, maximum: 10000 }
+        instructions: { type: string, maxLength: 4000 }
+        slot_creation_start: { $ref: "#/components/schemas/LocalDateTime" }
+        slot_creation_end: { $ref: "#/components/schemas/LocalDateTime" }
+        booking_start: { $ref: "#/components/schemas/LocalDateTime" }
+        booking_end: { $ref: "#/components/schemas/LocalDateTime" }
+    CriterionInput:
+      type: object
+      required: [criterion_name, maximum_marks, weightage]
+      properties:
+        criterion_name: { type: string, maxLength: 200 }
+        maximum_marks: { type: number, exclusiveMinimum: true, minimum: 0, maximum: 10000 }
+        weightage: { type: number, exclusiveMinimum: true, minimum: 0, maximum: 100 }
+        description: { type: string, maxLength: 2000 }
+    ExaminerInput:
+      type: object
+      required: [name, email]
+      properties:
+        name: { type: string, maxLength: 120 }
+        email: { type: string, format: email }
+        phone: { type: string }
+        department: { type: string, maxLength: 120 }
+        designation: { type: string, maxLength: 120 }
+        password: { type: string, minLength: 8, maxLength: 128, description: Required when creating }
+        confirm_password: { type: string }
+    SlotInput:
+      type: object
+      required: [exam_date, start_time, end_time, capacity]
+      properties:
+        exam_date: { type: string, format: date }
+        start_time: { type: string, example: "10:00" }
+        end_time: { type: string, example: "12:00" }
+        capacity: { type: integer, minimum: 1, maximum: 500 }
+        meeting_link: { type: string, pattern: "^https?://\\S+$", maxLength: 500 }
+        notes: { type: string, maxLength: 1000 }

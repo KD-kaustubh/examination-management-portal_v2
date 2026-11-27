@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Data model, part 1: examinations and bookings</title>
+  <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:wght@500;600&family=Atkinson+Hyperlegible:wght@400;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Atkinson Hyperlegible', system-ui, sans-serif;
+      background: #f5f7f6;
+      color: #1c2430;
+      padding: 2.5rem 1.5rem;
+    }
+    .frame { max-width: 1300px; margin: 0 auto; }
+    .eyebrow { font-family: 'Geist Mono', ui-monospace, monospace; font-size: 0.7rem; color: #545f6e; margin-bottom: 0.4rem; }
+    h1 { font-family: 'Crimson Pro', Georgia, serif; font-weight: 600; font-size: 2rem; line-height: 1.15; margin-bottom: 0.4rem; }
+    .lede { color: #545f6e; margin-bottom: 1.25rem; max-width: 70ch; }
+    .scroll { overflow-x: auto; }
+    svg { width: 100%; min-width: 1300px; display: block; }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">EMP V2 · ER diagram 1 of 2</p>
+    <h1>Data model, part 1: examinations and bookings</h1>
+    <p class="lede">Courses hold examinations; each examination has a rubric, assigned examiners and slots. Students book one slot per examination, or wait for a seat in a full one.</p>
+    <div class="scroll">
+    <svg viewBox="0 0 1300 868" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="er-exams-bookings-title er-exams-bookings-desc">
+      <title id="er-exams-bookings-title">Data model, part 1: examinations and bookings</title>
+      <desc id="er-exams-bookings-desc">Entity-relationship diagram of users, courses, examinations, rubric criteria, examiner assignments, slots, bookings and waitlist entries with their keys and cardinalities.</desc>
+      <defs>
+        <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#545f6e"/></marker>
+        <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#b4372f"/></marker>
+        <marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/></marker>
+      </defs>
+      <rect width="100%" height="100%" fill="#f5f7f6"/>
+      <line x1="300" y1="118" x2="360" y2="118" stroke="#545f6e" stroke-width="1"/>
+      <line x1="620" y1="118" x2="680" y2="118" stroke="#545f6e" stroke-width="1"/>
+      <path d="M 420,296 V 312 Q 420,320 412,320 H 178 Q 170,320 170,328 V 376" fill="none" stroke="#545f6e" stroke-width="1"/>
+      <line x1="490" y1="296" x2="490" y2="376" stroke="#545f6e" stroke-width="1"/>
+      <path d="M 580,376 V 352 Q 580,344 588,344 H 1122 Q 1130,344 1130,352 V 376" fill="none" stroke="#545f6e" stroke-width="1"/>
+      <line x1="620" y1="436" x2="680" y2="436" stroke="#545f6e" stroke-width="1"/>
+      <line x1="170" y1="512" x2="170" y2="640" stroke="#545f6e" stroke-width="1"/>
+      <line x1="490" y1="592" x2="490" y2="640" stroke="#545f6e" stroke-width="1"/>
+      <line x1="810" y1="592" x2="810" y2="640" stroke="#545f6e" stroke-width="1"/>
+      <line x1="1130" y1="512" x2="1130" y2="640" stroke="#545f6e" stroke-width="1"/>
+      <rect x="304" y="101" width="15" height="12" rx="2" fill="#f5f7f6"/>
+      <text x="312" y="110" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" font-weight="600">1</text>
+      <rect x="340" y="101" width="15" height="12" rx="2" fill="#f5f7f6"/>
+      <text x="348" y="110" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" font-weight="600">N</text>
+      <rect x="624" y="101" width="15" height="12" rx="2" fill="#f5f7f6"/>
+      <text x="632" y="110" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" font-weight="600">1</text>
+      <rect x="660" y="101" width="15" height="12" rx="2" fill="#f5f7f6"/>
+      <text x="668" y="110" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" font-weight="600">N</text>
+      <rect x="424" y="299" width="15" height="12" rx="2" fill="#f5f7f6"/>
+      <text x="432" y="308" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" font-weight="600">1</text>
+      <rect x="174" y="355" width="15" height="12" rx="2" fill="#f5f7f6"/>
+      <text x="182" y="364" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" font-weight="600">N</text>
+      <rect x="494" y="299" width="15" height="12" rx="2" fill="#f5f7f6"/>
+      <text x="502" y="308" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" font-weight="600">1</text>
+      <rect x="494" y="355" width="15" height="12" rx="2" fill="#f5f7f6"/>
+      <text x="502" y="364" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" font-weight="600">N</text>
+      <rect x="584" y="357" width="15" height="12" rx="2" fill="#f5f7f6"/>
+      <text x="592" y="366" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" font-weight="600">1</text>
+      <rect x="1134" y="357" width="15" height="12" rx="2" fill="#f5f7f6"/>
+      <text x="1142" y="366" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" font-weight="600">N</text>
+      <rect x="624" y="419" width="15" height="12" rx="2" fill="#f5f7f6"/>
+      <text x="632" y="428" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" font-weight="600">1</text>
+      <rect x="660" y="419" width="15" height="12" rx="2" fill="#f5f7f6"/>
+      <text x="668" y="428" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" font-weight="600">N</text>
+      <rect x="174" y="517" width="15" height="12" rx="2" fill="#f5f7f6"/>
+      <text x="182" y="526" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" font-weight="600">N</text>
+      <rect x="174" y="625" width="15" height="12" rx="2" fill="#f5f7f6"/>
+      <text x="182" y="634" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" font-weight="600">1</text>
+      <rect x="494" y="597" width="15" height="12" rx="2" fill="#f5f7f6"/>
+      <text x="502" y="606" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" font-weight="600">N</text>
+      <rect x="494" y="625" width="15" height="12" rx="2" fill="#f5f7f6"/>
+      <text x="502" y="634" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" font-weight="600">1</text>
+      <rect x="814" y="597" width="15" height="12" rx="2" fill="#f5f7f6"/>
+      <text x="822" y="606" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" font-weight="600">N</text>
+      <rect x="814" y="625" width="15" height="12" rx="2" fill="#f5f7f6"/>
+      <text x="822" y="634" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" font-weight="600">1</text>
+      <rect x="1134" y="517" width="15" height="12" rx="2" fill="#f5f7f6"/>
+      <text x="1142" y="526" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" font-weight="600">N</text>
+      <rect x="1134" y="625" width="15" height="12" rx="2" fill="#f5f7f6"/>
+      <text x="1142" y="634" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" font-weight="600">1</text>
+      <rect x="830" y="327" width="50" height="12" rx="2" fill="#f5f7f6"/>
+      <text x="855.0" y="336" fill="#5b6675" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">WAITLIST</text>
+      <rect x="270" y="303" width="50" height="12" rx="2" fill="#f5f7f6"/>
+      <text x="295.0" y="312" fill="#5b6675" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">ASSIGNED</text>
+      <rect x="178" y="571.0" width="50" height="12" rx="2" fill="#f5f7f6"/>
+      <text x="202.84" y="580.0" fill="#5b6675" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">EXAMINER</text>
+      <rect x="1077" y="571.0" width="45" height="12" rx="2" fill="#f5f7f6"/>
+      <text x="1099.64" y="580.0" fill="#5b6675" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">STUDENT</text>
+      <rect x="40" y="40" width="260" height="156" rx="6" fill="#f5f7f6"/>
+      <rect x="40" y="40" width="260" height="156" rx="6" fill="#ffffff" stroke="#1e3a5c" stroke-width="1"/>
+      <rect x="41" y="41" width="258" height="39" rx="5" fill="rgba(30,58,92,0.05)"/>
+      <line x1="40" y1="80" x2="300" y2="80" stroke="rgba(30,58,92,0.16)" stroke-width="1"/>
+      <text x="56" y="56" fill="#545f6e" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start" letter-spacing="0.12em">ENTITY</text>
+      <text x="56" y="73" fill="#1c2430" font-size="14" font-family="'Atkinson Hyperlegible', system-ui, sans-serif" text-anchor="start" font-weight="700">Course</text>
+      <text x="56.0" y="100" fill="#1c2430" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start"># id</text>
+      <text x="284" y="100" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">int</text>
+      <text x="56.0" y="120" fill="#1c2430" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">code</text>
+      <text x="284" y="120" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">unique</text>
+      <text x="56.0" y="140" fill="#1c2430" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">name</text>
+      <text x="284" y="140" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">text</text>
+      <text x="56.0" y="160" fill="#1c2430" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">status</text>
+      <text x="284" y="160" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">active | archived</text>
+      <text x="56.0" y="180" fill="#1c2430" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">created_at</text>
+      <text x="284" y="180" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">datetime</text>
+      <rect x="360" y="40" width="260" height="256" rx="6" fill="#f5f7f6"/>
+      <rect x="360" y="40" width="260" height="256" rx="6" fill="rgba(180,55,47,0.05)" stroke="#b4372f" stroke-width="1"/>
+      <rect x="361" y="41" width="258" height="39" rx="5" fill="rgba(180,55,47,0.10)"/>
+      <line x1="360" y1="80" x2="620" y2="80" stroke="rgba(30,58,92,0.16)" stroke-width="1"/>
+      <text x="376" y="56" fill="#b4372f" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start" letter-spacing="0.12em">ENTITY · CENTRAL</text>
+      <text x="376" y="73" fill="#1c2430" font-size="14" font-family="'Atkinson Hyperlegible', system-ui, sans-serif" text-anchor="start" font-weight="700">Examination</text>
+      <text x="376.0" y="100" fill="#1c2430" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start"># id</text>
+      <text x="604" y="100" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">int</text>
+      <text x="376.0" y="120" fill="#1c2430" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">→ course_id</text>
+      <text x="604" y="120" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">int</text>
+      <text x="376.0" y="140" fill="#1c2430" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">name</text>
+      <text x="604" y="140" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">text</text>
+      <text x="376.0" y="160" fill="#1c2430" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">exam_type</text>
+      <text x="604" y="160" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">enum</text>
+      <text x="376.0" y="180" fill="#1c2430" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">duration_minutes</text>
+      <text x="604" y="180" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">int &gt; 0</text>
+      <text x="376.0" y="200" fill="#1c2430" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">maximum_marks</text>
+      <text x="604" y="200" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">float &gt; 0</text>
+      <text x="376.0" y="220" fill="#1c2430" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">slot_creation_start/end</text>
+      <text x="604" y="220" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">datetime</text>
+      <text x="376.0" y="240" fill="#1c2430" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">booking_start/end</text>
+      <text x="604" y="240" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">datetime</text>
+      <text x="376.0" y="260" fill="#1c2430" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">status</text>
+      <text x="604" y="260" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">5 stages</text>
+      <text x="376.0" y="280" fill="#1c2430" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">results_published</text>
+      <text x="604" y="280" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">bool</text>
+      <rect x="680" y="40" width="260" height="156" rx="6" fill="#f5f7f6"/>
+      <rect x="680" y="40" width="260" height="156" rx="6" fill="#ffffff" stroke="#1e3a5c" stroke-width="1"/>
+      <rect x="681" y="41" width="258" height="39" rx="5" fill="rgba(30,58,92,0.05)"/>
+      <line x1="680" y1="80" x2="940" y2="80" stroke="rgba(30,58,92,0.16)" stroke-width="1"/>
+      <text x="696" y="56" fill="#545f6e" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start" letter-spacing="0.12em">ENTITY</text>
+      <text x="696" y="73" fill="#1c2430" font-size="14" font-family="'Atkinson Hyperlegible', system-ui, sans-serif" text-anchor="start" font-weight="700">RubricCriterion</text>
+      <text x="696.0" y="100" fill="#1c2430" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start"># id</text>
+      <text x="924" y="100" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">int</text>
+      <text x="696.0" y="120" fill="#1c2430" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">→ examination_id</text>
+      <text x="924" y="120" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">int</text>
+      <text x="696.0" y="140" fill="#1c2430" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">criterion_name</text>
+      <text x="924" y="140" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">unique per exam</text>
+      <text x="696.0" y="160" fill="#1c2430" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">maximum_marks</text>
+      <text x="924" y="160" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">float</text>
+      <text x="696.0" y="180" fill="#1c2430" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">weightage</text>
+      <text x="924" y="180" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">% of total</text>
+      <rect x="40" y="376" width="260" height="136" rx="6" fill="#f5f7f6"/>
+      <rect x="40" y="376" width="260" height="136" rx="6" fill="#edf1f4" stroke="#545f6e" stroke-width="1" stroke-dasharray="4,3"/>
+      <rect x="41" y="377" width="258" height="39" rx="5" fill="rgba(30,58,92,0.05)"/>
+      <line x1="40" y1="416" x2="300" y2="416" stroke="rgba(30,58,92,0.16)" stroke-width="1"/>
+      <text x="56" y="392" fill="#545f6e" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start" letter-spacing="0.12em">JOIN</text>
+      <text x="56" y="409" fill="#1c2430" font-size="14" font-family="'Atkinson Hyperlegible', system-ui, sans-serif" text-anchor="start" font-weight="700">ExaminerAssignment</text>
+      <text x="56.0" y="436" fill="#1c2430" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start"># id</text>
+      <text x="284" y="436" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">int</text>
+      <text x="56.0" y="456" fill="#1c2430" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">→ examination_id</text>
+      <text x="284" y="456" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">int</text>
+      <text x="56.0" y="476" fill="#1c2430" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">→ examiner_id</text>
+      <text x="284" y="476" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">int</text>
+      <text x="56.0" y="496" fill="#1c2430" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">created_at</text>
+      <text x="284" y="496" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">datetime</text>
+      <rect x="360" y="376" width="260" height="216" rx="6" fill="#f5f7f6"/>
+      <rect x="360" y="376" width="260" height="216" rx="6" fill="#ffffff" stroke="#1e3a5c" stroke-width="1"/>
+      <rect x="361" y="377" width="258" height="39" rx="5" fill="rgba(30,58,92,0.05)"/>
+      <line x1="360" y1="416" x2="620" y2="416" stroke="rgba(30,58,92,0.16)" stroke-width="1"/>
+      <text x="376" y="392" fill="#545f6e" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start" letter-spacing="0.12em">ENTITY</text>
+      <text x="376" y="409" fill="#1c2430" font-size="14" font-family="'Atkinson Hyperlegible', system-ui, sans-serif" text-anchor="start" font-weight="700">ExaminationSlot</text>
+      <text x="376.0" y="436" fill="#1c2430" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start"># id</text>
+      <text x="604" y="436" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">int</text>
+      <text x="376.0" y="456" fill="#1c2430" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">→ examination_id</text>
+      <text x="604" y="456" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">int</text>
+      <text x="376.0" y="476" fill="#1c2430" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">→ examiner_id</text>
+      <text x="604" y="476" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">int</text>
+      <text x="376.0" y="496" fill="#1c2430" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">exam_date</text>
+      <text x="604" y="496" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">date</text>
+      <text x="376.0" y="516" fill="#1c2430" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">start_time / end_time</text>
+      <text x="604" y="516" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">time</text>
+      <text x="376.0" y="536" fill="#1c2430" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">capacity</text>
+      <text x="604" y="536" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">int &gt; 0</text>
+      <text x="376.0" y="556" fill="#1c2430" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">status</text>
+      <text x="604" y="556" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">available | full …</text>
+      <text x="376.0" y="576" fill="#1c2430" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">meeting_link</text>
+      <text x="604" y="576" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">url</text>
+      <rect x="680" y="376" width="260" height="216" rx="6" fill="#f5f7f6"/>
+      <rect x="680" y="376" width="260" height="216" rx="6" fill="rgba(180,55,47,0.05)" stroke="#b4372f" stroke-width="1"/>
+      <rect x="681" y="377" width="258" height="39" rx="5" fill="rgba(180,55,47,0.10)"/>
+      <line x1="680" y1="416" x2="940" y2="416" stroke="rgba(30,58,92,0.16)" stroke-width="1"/>
+      <text x="696" y="392" fill="#b4372f" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start" letter-spacing="0.12em">ENTITY · CENTRAL</text>
+      <text x="696" y="409" fill="#1c2430" font-size="14" font-family="'Atkinson Hyperlegible', system-ui, sans-serif" text-anchor="start" font-weight="700">Booking</text>
+      <text x="696.0" y="436" fill="#1c2430" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start"># id</text>
+      <text x="924" y="436" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">int</text>
+      <text x="696.0" y="456" fill="#1c2430" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">→ student_id</text>
+      <text x="924" y="456" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">int</text>
+      <text x="696.0" y="476" fill="#1c2430" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">→ slot_id</text>
+      <text x="924" y="476" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">int</text>
+      <text x="696.0" y="496" fill="#1c2430" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">→ examination_id</text>
+      <text x="924" y="496" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">1 active / exam</text>
+      <text x="696.0" y="516" fill="#1c2430" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">status</text>
+      <text x="924" y="516" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">booked | completed | cancelled</text>
+      <text x="696.0" y="536" fill="#1c2430" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">booked_at / cancelled_at</text>
+      <text x="924" y="536" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">datetime</text>
+      <text x="696.0" y="556" fill="#1c2430" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">→ rescheduled_from_slot_id</text>
+      <text x="924" y="556" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">int</text>
+      <text x="696.0" y="576" fill="#1c2430" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">reminder_sent_on</text>
+      <text x="924" y="576" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">date</text>
+      <rect x="1000" y="376" width="260" height="136" rx="6" fill="#f5f7f6"/>
+      <rect x="1000" y="376" width="260" height="136" rx="6" fill="#ffffff" stroke="#1e3a5c" stroke-width="1"/>
+      <rect x="1001" y="377" width="258" height="39" rx="5" fill="rgba(30,58,92,0.05)"/>
+      <line x1="1000" y1="416" x2="1260" y2="416" stroke="rgba(30,58,92,0.16)" stroke-width="1"/>
+      <text x="1016" y="392" fill="#545f6e" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start" letter-spacing="0.12em">ENTITY</text>
+      <text x="1016" y="409" fill="#1c2430" font-size="14" font-family="'Atkinson Hyperlegible', system-ui, sans-serif" text-anchor="start" font-weight="700">WaitlistEntry</text>
+      <text x="1016.0" y="436" fill="#1c2430" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start"># id</text>
+      <text x="1244" y="436" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">int</text>
+      <text x="1016.0" y="456" fill="#1c2430" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">→ slot_id</text>
+      <text x="1244" y="456" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">int</text>
+      <text x="1016.0" y="476" fill="#1c2430" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">→ student_id</text>
+      <text x="1244" y="476" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">int</text>
+      <text x="1016.0" y="496" fill="#1c2430" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">created_at</text>
+      <text x="1244" y="496" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">datetime</text>
+      <rect x="40" y="640" width="1220" height="156" rx="6" fill="#f5f7f6"/>
+      <rect x="40" y="640" width="1220" height="156" rx="6" fill="#ffffff" stroke="#1e3a5c" stroke-width="1"/>
+      <rect x="41" y="641" width="1218" height="39" rx="5" fill="rgba(30,58,92,0.05)"/>
+      <line x1="40" y1="680" x2="1260" y2="680" stroke="rgba(30,58,92,0.16)" stroke-width="1"/>
+      <text x="56" y="656" fill="#545f6e" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start" letter-spacing="0.12em">ENTITY</text>
+      <text x="56" y="673" fill="#1c2430" font-size="14" font-family="'Atkinson Hyperlegible', system-ui, sans-serif" text-anchor="start" font-weight="700">User (Admin, examiner or student)</text>
+      <text x="56.0" y="700" fill="#1c2430" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start"># id</text>
+      <text x="642.0" y="700" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">int</text>
+      <text x="56.0" y="720" fill="#1c2430" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">name</text>
+      <text x="642.0" y="720" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">text</text>
+      <text x="56.0" y="740" fill="#1c2430" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">email</text>
+      <text x="642.0" y="740" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">unique</text>
+      <text x="56.0" y="760" fill="#1c2430" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">password_hash</text>
+      <text x="642.0" y="760" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">text</text>
+      <text x="56.0" y="780" fill="#1c2430" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">role</text>
+      <text x="642.0" y="780" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">admin | examiner | student</text>
+      <text x="650.0" y="700" fill="#1c2430" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">is_active</text>
+      <text x="1236.0" y="700" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">bool</text>
+      <text x="650.0" y="720" fill="#1c2430" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">phone</text>
+      <text x="1236.0" y="720" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">10 digits, unique</text>
+      <text x="650.0" y="740" fill="#1c2430" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">department</text>
+      <text x="1236.0" y="740" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">text</text>
+      <text x="650.0" y="760" fill="#1c2430" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">designation</text>
+      <text x="1236.0" y="760" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">text</text>
+      <text x="650.0" y="780" fill="#1c2430" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">proctor_id</text>
+      <text x="1236.0" y="780" fill="#545f6e" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">P + 3 digits, examiners</text>
+      <line x1="40" y1="828" x2="1260" y2="828" stroke="rgba(30,58,92,0.16)" stroke-width="0.8"/>
+      <text x="40" y="846" fill="#5b6675" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start" letter-spacing="0.16em">LEGEND</text>
+      <rect x="120" y="838" width="16" height="10" rx="2" fill="rgba(180,55,47,0.05)" stroke="#b4372f" stroke-width="1"/>
+      <text x="142" y="847" fill="#545f6e" font-size="9" font-family="'Atkinson Hyperlegible', system-ui, sans-serif" text-anchor="start">Central entity</text>
+      <rect x="228.39999999999998" y="838" width="16" height="10" rx="2" fill="#ffffff" stroke="#1e3a5c" stroke-width="1"/>
+      <text x="250.39999999999998" y="847" fill="#545f6e" font-size="9" font-family="'Atkinson Hyperlegible', system-ui, sans-serif" text-anchor="start">Entity</text>
+      <rect x="292.0" y="838" width="16" height="10" rx="2" fill="#edf1f4" stroke="#545f6e" stroke-width="1" stroke-dasharray="3,2"/>
+      <text x="314.0" y="847" fill="#545f6e" font-size="9" font-family="'Atkinson Hyperlegible', system-ui, sans-serif" text-anchor="start">Join table, or shown in full in the other part</text>
+      <text x="579.5999999999999" y="847" fill="#1c2430" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start" font-weight="600">#</text>
+      <text x="595.5999999999999" y="847" fill="#545f6e" font-size="9" font-family="'Atkinson Hyperlegible', system-ui, sans-serif" text-anchor="start">Primary key</text>
+      <text x="673.1999999999999" y="847" fill="#1c2430" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start" font-weight="600">→</text>
+      <text x="689.1999999999999" y="847" fill="#545f6e" font-size="9" font-family="'Atkinson Hyperlegible', system-ui, sans-serif" text-anchor="start">Foreign key</text>
+      <text x="766.8" y="847" fill="#1c2430" font-size="10" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start" font-weight="600">1 / N</text>
+      <text x="806.8" y="847" fill="#545f6e" font-size="9" font-family="'Atkinson Hyperlegible', system-ui, sans-serif" text-anchor="start">Cardinality</text>
+    </svg>
+    </div>
+  </div>
+</body>
+</html>

@@ -150,9 +150,12 @@ templates/
   email/                email templates (reminder, monthly report, notices)
 static/
   js/                   Vue app: app.js, router.js, api.js, store.js, components.js, views/
-  css/app.css           small additions to Bootstrap
+  css/app.css           theme on top of Bootstrap (ink and paper, light/dark, hall tickets)
   manifest.webmanifest, sw.js, icons/   installable app (add to desktop / home screen)
 tests/                  pytest suite
+docs/
+  api.yaml              OpenAPI 3 description of every /api endpoint
+  diagrams/             architecture and ER diagrams (HTML + PNG)
 ```
 
 ## Setup (Windows)
@@ -277,7 +280,30 @@ python -m flask run-job report --month 2026-09
   change a slot's examiner only before any evaluation exists for it.
 - Bookings and evaluations are never deleted, so history is complete.
 
+## Diagrams
+
+**Architecture**: the browser talks only to the Flask API; Redis is the cache
+and the Celery broker; the worker sends email, builds exports and reports.
+
+![System architecture](docs/diagrams/architecture.png)
+
+**Data model, part 1**: courses, examinations, rubrics, examiners, slots,
+bookings and the waitlist.
+
+![ER diagram part 1: examinations and bookings](docs/diagrams/er-exams-bookings.png)
+
+**Data model, part 2**: evaluations and scores, plus export jobs, the activity
+log and logged-out tokens.
+
+![ER diagram part 2: marking and operations](docs/diagrams/er-marking-operations.png)
+
+Open the `.html` files in `docs/diagrams/` for sharp, zoomable versions.
+
 ## API overview
+
+The full API (every endpoint, parameter, request body, response and error) is
+documented in [`docs/api.yaml`](docs/api.yaml) (OpenAPI 3). Paste it into
+<https://editor.swagger.io> to browse it.
 
 All endpoints are under `/api` and return JSON; errors look like
 `{"error": "...", "errors": {"field": "..."}}`. Send the token as
