@@ -1,6 +1,6 @@
 // Small reusable components, registered globally in app.js.
 import { api } from "./api.js";
-import { auth, dismiss, homeFor, notify, toasts } from "./store.js";
+import { auth, dismiss, homeFor, notify, theme, toasts } from "./store.js";
 
 const NAV_LINKS = {
   admin: [
@@ -24,6 +24,25 @@ const NAV_LINKS = {
     { to: "/student/bookings", label: "My Bookings" },
     { to: "/student/results", label: "Results" },
   ],
+};
+
+// Lucide icons (ISC licence), inlined so no icon library is loaded.
+const ICON_ATTRS = 'xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
+const ICONS = {
+  sun: `<svg ${ICON_ATTRS}><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>`,
+  moon: `<svg ${ICON_ATTRS}><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>`,
+};
+
+export const ThemeToggle = {
+  data: () => ({ theme, icons: ICONS }),
+  computed: {
+    label() {
+      return this.theme.name === "dark" ? "Switch to light theme" : "Switch to dark theme";
+    },
+  },
+  template: `
+  <button type="button" class="icon-btn" :aria-label="label" :title="label" @click="theme.toggle()"
+          v-html="theme.name === 'dark' ? icons.sun : icons.moon"></button>`,
 };
 
 export const AppNavbar = {
@@ -76,6 +95,7 @@ export const AppNavbar = {
                  placeholder="Search students, exams, bookings…" aria-label="Search">
         </form>
         <div class="d-flex align-items-center gap-1 dropdown">
+          <theme-toggle></theme-toggle>
           <button class="btn btn-sm btn-outline-primary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
             {{ auth.user?.name }} <span class="badge bg-primary-subtle text-primary-emphasis ms-1 text-capitalize">{{ auth.user?.proctor_id || auth.user?.role }}</span>
           </button>
@@ -259,6 +279,7 @@ export const FormField = {
 // Chart.js wrapper: re-renders when `config` changes.
 export const ChartCard = {
   props: { title: String, config: Object, height: { type: Number, default: 260 } },
+  data: () => ({ theme }),
   mounted() {
     this.render();
   },
@@ -267,6 +288,9 @@ export const ChartCard = {
   },
   watch: {
     config: { deep: true, handler() { this.render(); } },
+    "theme.name"() {
+      this.render();
+    },
   },
   methods: {
     render() {
@@ -298,6 +322,6 @@ export const ChartCard = {
 export function registerComponents(app) {
   Object.entries({
     AppNavbar, ToastHost, StatCard, StatusBadge, LoadingBlock, EmptyState, ErrorAlert, PageHeader,
-    ModalDialog, FormField, ChartCard,
+    ModalDialog, FormField, ChartCard, ThemeToggle,
   }).forEach(([name, component]) => app.component(name, component));
 }

@@ -57,6 +57,16 @@ export const auth = reactive({
   },
 });
 
+// Light or dark, as set on <html> by the script in index.html; remembered per viewer.
+export const theme = reactive({
+  name: document.documentElement.getAttribute("data-bs-theme") === "dark" ? "dark" : "light",
+  toggle() {
+    this.name = this.name === "dark" ? "light" : "dark";
+    document.documentElement.setAttribute("data-bs-theme", this.name);
+    writeStorage("emp.theme", this.name);
+  },
+});
+
 export const homeFor = (role) => ({ admin: "/admin", examiner: "/examiner", student: "/student" }[role] || "/login");
 
 export const toasts = reactive({ items: [], next: 1 });

@@ -310,6 +310,28 @@ a:focus-visible,
   }
 }
 
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  color: var(--bs-body-color);
+  background: transparent;
+  border: 1px solid transparent;
+}
+
+.icon-btn:hover {
+  border-color: var(--emp-rule);
+}
+
+.icon-btn svg {
+  width: 20px;
+  height: 20px;
+}
+
 .brand-mark {
   width: 56px;
   height: 56px;
