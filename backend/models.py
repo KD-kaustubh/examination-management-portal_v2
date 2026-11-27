@@ -325,6 +325,7 @@ class ExaminationSlot(db.Model):
     bookings = db.relationship(
         "Booking", back_populates="slot", foreign_keys="[Booking.slot_id, Booking.examination_id]"
     )
+    waitlist_entries = db.relationship("WaitlistEntry", back_populates="slot")
 
     @validates("capacity")
     def _validate_capacity(self, key, value):
@@ -525,6 +526,26 @@ class ExportJob(db.Model):
     finished_at = db.Column(db.DateTime)
 
     user = db.relationship("User")
+
+
+class WaitlistEntry(db.Model):
+    """A student waiting for a seat in a full slot. The oldest entry (lowest id) is booked first."""
+
+    __tablename__ = "waitlist_entries"
+    __table_args__ = (UniqueConstraint("slot_id", "student_id", name="uq_waitlist_slot_student"),)
+
+    id = db.Column(db.Integer, primary_key=True)
+    slot_id = db.Column(db.Integer, db.ForeignKey("examination_slots.id"), nullable=False, index=True)
+    student_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+
+    slot = db.relationship("ExaminationSlot", back_populates="waitlist_entries")
+    student = db.relationship("User")
+
+    def validate_integrity(self, session):
+        student = _related(self, session, "student", "student_id", User)
+        if student is None or student.role != ROLE_STUDENT:
+            raise ValueError("Only students can join a waitlist.")
 
 
 class RevokedToken(db.Model):

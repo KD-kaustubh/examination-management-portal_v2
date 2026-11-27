@@ -133,6 +133,7 @@ def slot_json(slot, booked=None, student_view=False):
         "meeting_link": slot.meeting_link,
         "notes": slot.notes,
         "started": slot_has_started(slot),
+        "waitlist_count": len(slot.waitlist_entries),
     }
 
 

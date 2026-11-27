@@ -394,7 +394,13 @@ BOOKING_SUBJECTS = {
     "booked": ("Booking confirmed", "Your examination slot is booked."),
     "cancelled": ("Booking cancelled", "Your booking has been cancelled and the seat released."),
     "rescheduled": ("Booking rescheduled", "The Admin has moved your booking to a new slot."),
+    "waitlist": ("Booked from the waitlist", "A seat opened up, so you have been booked into the slot you were waiting for."),
 }
+
+
+def queue_waitlist_emails(bookings):
+    for booking in bookings:
+        queue_task(send_booking_email, booking.id, "waitlist")
 
 
 @shared_task(name="emp.send_booking_email")

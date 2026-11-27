@@ -23,12 +23,13 @@ from backend.models import (
     ExaminationSlot,
     ExportJob,
     User,
+    WaitlistEntry,
     db,
 )
 from backend.services import bookings as booking_rules
 from backend.services.evaluations import published_results_query
 from backend.services.windows import bookable_filter, slot_has_started
-from backend.tasks import export_history_csv, queue_task, send_booking_email
+from backend.tasks import export_history_csv, queue_task, queue_waitlist_emails, send_booking_email
 from backend.utils import ApiError, id_arg, like, not_found, query_text, utcnow
 
 student_api = Blueprint("student", __name__)
@@ -133,6 +134,15 @@ def my_bookings():
     return upcoming, history
 
 
+def my_waitlist(exam_id=None):
+    query = WaitlistEntry.query.filter(WaitlistEntry.student_id == current_user.id)
+    if exam_id is not None:
+        query = query.join(ExaminationSlot, WaitlistEntry.slot_id == ExaminationSlot.id).filter(
+            ExaminationSlot.examination_id == exam_id
+        )
+    return query.order_by(WaitlistEntry.id).all()
+
+
 def student_booking_json(booking):
     data = booking_json(booking, student_view=True)
     data["cancel_block_reason"] = booking_rules.cancellation_block_reason(booking)
@@ -197,6 +207,7 @@ def examination(exam_id):
         examination=data,
         slots=schedule(exam) if data["bookable"] else [],
         my_booking=student_booking_json(booking) if booking else None,
+        my_waitlist={str(e.slot_id): booking_rules.waitlist_position(e) for e in my_waitlist(exam.id)},
         block_reason=None if data["bookable"] else "Booking is not open for this examination.",
     )
 
@@ -221,7 +232,31 @@ def bookings():
     return jsonify(
         upcoming=[student_booking_json(b) for b in upcoming],
         history=[student_booking_json(b) for b in history],
+        waitlist=[
+            {"slot": slot_json(e.slot, student_view=True), "position": booking_rules.waitlist_position(e)}
+            for e in my_waitlist() if not slot_has_started(e.slot)
+        ],
     )
+
+
+@student_api.post("/slots/<int:slot_id>/waitlist")
+def join_waitlist(slot_id):
+    slot = db.session.get(ExaminationSlot, slot_id)
+    if slot is None or slot.examination.status == "draft":
+        raise not_found("Slot")
+    entry = booking_rules.join_waitlist(current_user, slot)
+    invalidate_exam(slot.examination_id)
+    position = booking_rules.waitlist_position(entry)
+    return jsonify(
+        message=f"You are number {position} on the waitlist. If a seat opens, you will be booked automatically.",
+        position=position,
+    ), 201
+
+
+@student_api.delete("/slots/<int:slot_id>/waitlist")
+def leave_waitlist(slot_id):
+    invalidate_exam(booking_rules.leave_waitlist(current_user, slot_id))
+    return jsonify(message="You have left the waitlist.")
 
 
 @student_api.post("/bookings/<int:booking_id>/cancel")
@@ -231,6 +266,7 @@ def cancel(booking_id):
     if booking is None:
         raise not_found("Booking")
     booking_rules.cancel_booking(booking)
+    queue_waitlist_emails(booking_rules.fill_from_waitlist(booking.slot))
     invalidate_exam(booking.examination_id)
     queue_task(send_booking_email, booking.id, "cancelled")
     return jsonify(

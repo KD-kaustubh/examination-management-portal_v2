@@ -1,4 +1,4 @@
-"""Booking rules: book, cancel and (Admin) reschedule."""
+"""Booking rules: book, cancel, (Admin) reschedule and the waitlist."""
 
 from sqlalchemy.exc import IntegrityError, OperationalError
 
@@ -8,11 +8,13 @@ from backend.models import (
     SLOT_AVAILABLE,
     SLOT_FULL,
     Booking,
+    ExaminationSlot,
+    WaitlistEntry,
     db,
     utcnow,
 )
 from backend.services.windows import booking_open_block_reason, slot_has_started
-from backend.utils import ApiError
+from backend.utils import ApiError, not_found
 
 OPEN_SLOT_STATUSES = (SLOT_AVAILABLE, SLOT_FULL)
 
@@ -84,6 +86,8 @@ def book_slot(student, slot):
     booking = Booking(student_id=student.id, slot=slot)
     db.session.add(booking)
     _commit_seat(slot)
+    drop_waitlist(student.id, slot.examination_id)
+    db.session.commit()
     return booking
 
 
@@ -143,3 +147,75 @@ def reschedule_booking(booking, target):
     old_slot.refresh_status()
     _commit_seat(target)
     return booking
+
+
+# Waitlist: students queue for a full slot and are booked automatically when a seat frees up.
+
+
+def drop_waitlist(student_id, exam_id):
+    """Remove the student's waitlist entries for an examination (they have a booking now)."""
+    exam_slots = db.session.query(ExaminationSlot.id).filter(ExaminationSlot.examination_id == exam_id)
+    WaitlistEntry.query.filter(
+        WaitlistEntry.student_id == student_id, WaitlistEntry.slot_id.in_(exam_slots)
+    ).delete(synchronize_session=False)
+
+
+def waitlist_position(entry):
+    return WaitlistEntry.query.filter(WaitlistEntry.slot_id == entry.slot_id, WaitlistEntry.id <= entry.id).count()
+
+
+def join_waitlist(student, slot):
+    reason = booking_open_block_reason(slot.examination)
+    if reason:
+        raise ApiError(reason, 409)
+    if active_booking_for(student.id, slot.examination_id) is not None:
+        raise ApiError("You already have a booking for this examination.", 409)
+    if slot.status not in OPEN_SLOT_STATUSES or not slot.examiner.is_active or slot_has_started(slot):
+        raise ApiError("This slot is no longer available.", 409)
+    if slot.available_seats() > 0:
+        raise ApiError("This slot is not full, so you can book it directly.", 409)
+    entry = WaitlistEntry(slot_id=slot.id, student_id=student.id)
+    db.session.add(entry)
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        raise ApiError("You are already on the waitlist for this slot.", 409)
+    return entry
+
+
+def leave_waitlist(student, slot_id):
+    """Returns the examination id, so the caller can drop cached data."""
+    entry = WaitlistEntry.query.filter_by(slot_id=slot_id, student_id=student.id).first()
+    if entry is None:
+        raise not_found("Waitlist entry")
+    exam_id = entry.slot.examination_id
+    db.session.delete(entry)
+    db.session.commit()
+    return exam_id
+
+
+def fill_from_waitlist(slot):
+    """Book waiting students, oldest first, into the slot's free seats; returns the new bookings.
+
+    Only while students could book it themselves (booking open, slot not started).
+    """
+    if (booking_open_block_reason(slot.examination) or slot.status not in OPEN_SLOT_STATUSES
+            or not slot.examiner.is_active or slot_has_started(slot)):
+        return []
+    booked = []
+    for entry in WaitlistEntry.query.filter_by(slot_id=slot.id).order_by(WaitlistEntry.id).all():
+        if slot.available_seats() == 0:
+            break
+        student_id = entry.student_id
+        if active_booking_for(student_id, slot.examination_id) is None:
+            booking = Booking(student_id=student_id, slot=slot)
+            db.session.add(booking)
+            booked.append(booking)
+        # Also removes this entry: the student is booked (now or already) for this examination.
+        drop_waitlist(student_id, slot.examination_id)
+        db.session.flush()
+    if booked:
+        slot.refresh_status()
+        db.session.commit()
+    return booked

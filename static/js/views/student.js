@@ -244,6 +244,22 @@ export const StudentExamSlots = {
         notify(err.message, "danger");
       }
     },
+    waitPosition(slot) {
+      return this.data.my_waitlist[String(slot.id)];
+    },
+    async toggleWaitlist(slot) {
+      this.busy = slot.id;
+      try {
+        const leaving = Boolean(this.waitPosition(slot));
+        const data = leaving ? await api.del(`/student/slots/${slot.id}/waitlist`) : await api.post(`/student/slots/${slot.id}/waitlist`);
+        notify(data.message);
+      } catch (err) {
+        notify(err.message, "danger");
+      } finally {
+        this.busy = null;
+        this.load();
+      }
+    },
   },
   template: `
   <div>
@@ -275,14 +291,19 @@ export const StudentExamSlots = {
             <div v-for="s in data.slots" :key="s.id" class="list-group-item d-flex flex-wrap align-items-center gap-2">
               <div class="flex-grow-1">
                 <div class="fw-semibold">{{ $f.fmtSlot(s) }} <span class="small text-secondary">{{ $f.TZ }}</span></div>
-                <div class="small text-secondary">{{ $f.examinerLabel(s.examiner) }} · {{ s.available_seats }} of {{ s.capacity }} seat(s) left</div>
+                <div class="small text-secondary">{{ $f.examinerLabel(s.examiner) }} · {{ s.available_seats }} of {{ s.capacity }} seat(s) left
+                  <span v-if="s.waitlist_count"> · {{ s.waitlist_count }} waiting</span></div>
               </div>
               <status-badge :status="s.status"></status-badge>
-              <button class="btn btn-sm btn-primary" :disabled="Boolean(data.my_booking) || s.status === 'full' || busy === s.id" @click="book(s)">
+              <button v-if="s.status === 'full' && !data.my_booking" class="btn btn-sm"
+                      :class="waitPosition(s) ? 'btn-outline-secondary' : 'btn-outline-primary'" :disabled="busy === s.id" @click="toggleWaitlist(s)">
+                {{ waitPosition(s) ? 'Leave waitlist (#' + waitPosition(s) + ')' : 'Join waitlist' }}</button>
+              <button v-else class="btn btn-sm btn-primary" :disabled="Boolean(data.my_booking) || s.status === 'full' || busy === s.id" @click="book(s)">
                 {{ data.my_booking?.slot_id === s.id || data.my_booking?.slot?.id === s.id ? 'Booked' : 'Book' }}</button>
             </div>
           </div>
-          <p class="small text-secondary mt-2">You can book one slot per examination and cancel it until the booking deadline.</p>
+          <p class="small text-secondary mt-2">You can book one slot per examination and cancel it until the booking deadline.
+            If a slot is full, join its waitlist: when a seat opens you are booked automatically and emailed.</p>
         </div>
       </div>
     </template>
@@ -306,6 +327,14 @@ export const StudentBookings = {
       if (!confirm(`Cancel your booking for ${b.exam.name}?`)) return;
       try {
         notify((await api.post(`/student/bookings/${b.id}/cancel`)).message);
+        this.load();
+      } catch (err) {
+        notify(err.message, "danger");
+      }
+    },
+    async leaveWaitlist(w) {
+      try {
+        notify((await api.del(`/student/slots/${w.slot.id}/waitlist`)).message);
         this.load();
       } catch (err) {
         notify(err.message, "danger");
@@ -336,6 +365,19 @@ export const StudentBookings = {
           </div></div>
         </div>
       </div>
+      <template v-if="data.waitlist.length">
+        <h2 class="h5">Waitlist</h2>
+        <div class="list-group mb-4">
+          <div v-for="w in data.waitlist" :key="w.slot.id" class="list-group-item d-flex flex-wrap align-items-center gap-2">
+            <div class="flex-grow-1">
+              <div class="fw-semibold">{{ w.slot.exam_name }} <span class="small text-secondary">{{ w.slot.course_code }}</span></div>
+              <div class="small">{{ $f.fmtSlot(w.slot) }} {{ $f.TZ }} · {{ $f.examinerLabel(w.slot.examiner) }}</div>
+            </div>
+            <span class="badge text-bg-secondary">Number {{ w.position }} in line</span>
+            <button class="btn btn-sm btn-outline-secondary" @click="leaveWaitlist(w)">Leave</button>
+          </div>
+        </div>
+      </template>
       <h2 class="h5">History</h2>
       <empty-state v-if="!data.history.length" text="No past bookings."></empty-state>
       <div v-else class="table-responsive bg-white border rounded">

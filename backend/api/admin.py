@@ -54,6 +54,7 @@ from backend.tasks import (
     monthly_report_html,
     previous_month,
     queue_task,
+    queue_waitlist_emails,
     send_booking_email,
     send_daily_reminders,
     send_monthly_report,
@@ -737,9 +738,10 @@ def reschedule_slot(slot_id):
     before = (slot.exam_date, slot.start_time, slot.end_time)
     slot_rules.save_slot(slot.examination, slot, slot.examiner_id, read_slot(Payload(request.get_json(silent=True))),
                          admin=True)
-    invalidate_exam(slot.examination_id)
     if before != (slot.exam_date, slot.start_time, slot.end_time):
         queue_task(send_slot_change_emails, slot.id)
+    queue_waitlist_emails(booking_rules.fill_from_waitlist(slot))  # a larger capacity frees seats
+    invalidate_exam(slot.examination_id)
     return jsonify(message="Slot updated. Booked students will be notified of any time change.", slot=slot_json(slot))
 
 
@@ -822,6 +824,7 @@ def reschedule_booking(booking_id):
     payload.raise_if_errors()
     old_exam_id = booking.examination_id
     booking_rules.reschedule_booking(booking, db.session.get(ExaminationSlot, slot_id))
+    queue_waitlist_emails(booking_rules.fill_from_waitlist(db.session.get(ExaminationSlot, booking.rescheduled_from_slot_id)))
     invalidate_exam(old_exam_id)
     queue_task(send_booking_email, booking.id, "rescheduled")
     return jsonify(message=f"Booking moved to the {booking.slot.exam_date:%d %b} {booking.slot.start_time:%H:%M} slot "
@@ -836,6 +839,7 @@ def admin_cancel_booking(booking_id):
     if booking.evaluation is not None:
         raise ApiError("This student's evaluation has already started, so the booking cannot be cancelled.", 409)
     booking_rules.cancel_booking(booking, check_rules=False)
+    queue_waitlist_emails(booking_rules.fill_from_waitlist(booking.slot))
     invalidate_exam(booking.examination_id)
     queue_task(send_booking_email, booking.id, "cancelled")
     return jsonify(message="Booking cancelled.", booking=booking_json(booking))
