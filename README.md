@@ -43,7 +43,9 @@ Exact versions are pinned in `requirements.txt`.
 - Examiners: add (initial password entered twice), edit, deactivate, assign to
   and unassign from examinations. Each examiner gets a permanent proctor ID
   (`P` + 3 digits).
-- Students: list, search, view history, deactivate.
+- Students: list, search, view history, deactivate, and **import from CSV**
+  (name, email, phone, department; all rows or none). Each imported student
+  is emailed a temporary password.
 - All slots and all bookings, with search and filters.
 - Exceptional changes: move a slot to a new date/time even after students
   booked it, **reassign a slot to another examiner**, **reschedule a student's
@@ -55,6 +57,8 @@ Exact versions are pinned in `requirements.txt`.
   list also filters as you type.
 - Preview the monthly report (Print / Save as PDF), email it on demand, and
   send reminders now.
+- **Activity log** of every change the Admin makes (who, what, when), with
+  search and an action filter.
 
 ### Examiner (account created by the Admin)
 - Dashboard: assigned examinations, created slots, booked students, pending
@@ -76,10 +80,21 @@ Exact versions are pinned in `requirements.txt`.
 - One active booking per examination; overbooking is impossible and a slot
   becomes **Full** at capacity.
 - Cancel before the booking deadline; full booking history is kept.
+- **Waitlist** for full slots: when a seat frees up (cancellation, reschedule
+  or more capacity) the first waiting student is booked automatically and
+  emailed, while booking is open.
+- Booking emails carry a **calendar invite** (`.ics`) that adds, moves or
+  cancels the slot in the student's calendar.
 - Published results with per-criterion breakdown, examiner feedback and a
-  printable scorecard page (Print → Save as PDF).
+  printable scorecard page (Print → Save as PDF), plus a chart of their
+  marks against the class average.
 - Examiners appear to students only by their proctor ID (pages, emails, CSV).
 - Edit profile and change password (phone: optional, 10 digits, unique).
+
+### Security
+- After 5 failed logins for the same email from the same address, login is
+  paused for 15 minutes (counter in Redis).
+- The app refuses to start without a real `SECRET_KEY` unless debug mode is on.
 
 ### Background jobs (Celery)
 | Job | Trigger | What it does |
@@ -262,9 +277,9 @@ All endpoints are under `/api` and return JSON; errors look like
 | Area | Endpoints |
 |---|---|
 | Auth | `POST /auth/register`, `POST /auth/login`, `GET/PUT /auth/me`, `POST /auth/logout` |
-| Admin | `/admin/stats`, `/admin/charts`, `/admin/courses`, `/admin/examinations` (+ `/status`, `/rubric`, `/examiners`, `/results`, `/publish`), `/admin/rubric/<id>`, `/admin/examiners`, `/admin/students`, `/admin/slots` (+ `/reassign`), `/admin/bookings` (+ `/reschedule`, `/cancel`), `/admin/search`, `/admin/reports/monthly`, `/admin/jobs/reminders` |
+| Admin | `/admin/stats`, `/admin/charts`, `/admin/courses`, `/admin/examinations` (+ `/status`, `/rubric`, `/examiners`, `/results`, `/publish`), `/admin/rubric/<id>`, `/admin/examiners`, `/admin/students` (+ `/import`), `/admin/slots` (+ `/reassign`), `/admin/bookings` (+ `/reschedule`, `/cancel`), `/admin/search`, `/admin/reports/monthly`, `/admin/jobs/reminders`, `/admin/audit` |
 | Examiner | `/examiner/dashboard`, `/examiner/examinations` (+ `/slots`, `/students`), `/examiner/slots/<id>` (+ `/complete`), `/examiner/students`, `/examiner/bookings/<id>/evaluation` |
-| Student | `/student/dashboard`, `/student/courses`, `/student/examinations`, `/student/slots/<id>/book`, `/student/bookings` (+ `/cancel`), `/student/results`, `/student/exports` (+ `/download`) |
+| Student | `/student/dashboard`, `/student/courses`, `/student/examinations`, `/student/slots/<id>/book`, `/student/slots/<id>/waitlist` (POST join, DELETE leave), `/student/bookings` (+ `/cancel`), `/student/results`, `/student/exports` (+ `/download`) |
 
 ## Tests
 
