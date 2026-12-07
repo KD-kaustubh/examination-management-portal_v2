@@ -75,8 +75,8 @@ export const AdminExaminers = {
       <button class="btn btn-primary btn-sm" @click="open()">Add examiner</button>
     </page-header>
     <form class="row g-2 mb-3" @submit.prevent="load">
-      <div class="col-sm-6 col-lg-4"><input v-model="q" type="search" class="form-control" placeholder="Search name, email, department"></div>
-      <div class="col-sm-4 col-lg-3"><select v-model="active" class="form-select" @change="load">
+      <div class="col-sm-6 col-lg-4"><input v-model="q" type="search" class="form-control" aria-label="Search name, email, department" placeholder="Search name, email, department"></div>
+      <div class="col-sm-4 col-lg-3"><select aria-label="Account status" v-model="active" class="form-select" @change="load">
         <option value="">All</option><option value="true">Active</option><option value="false">Deactivated</option></select></div>
       <div class="col-auto"><button class="btn btn-outline-primary">Search</button></div>
     </form>
@@ -149,14 +149,14 @@ export const AdminExaminerDetail = {
     <error-alert :error="error"></error-alert>
     <loading-block v-if="!data && !error"></loading-block>
     <template v-if="data">
-      <page-header :title="data.examiner.name" :subtitle="'Proctor ' + data.examiner.proctor_id + ' · ' + data.examiner.email + ' · ' + (data.examiner.department || 'No department')" back="/admin/examiners">
+      <page-header :title="data.examiner.name" :subtitle="'Proctor ' + data.examiner.proctor_id + ', ' + data.examiner.email + ', ' + (data.examiner.department || 'No department')" back="/admin/examiners">
         <button class="btn btn-sm" :class="data.examiner.is_active ? 'btn-outline-danger' : 'btn-outline-success'" @click="toggle">{{ data.examiner.is_active ? 'Deactivate' : 'Activate' }}</button>
       </page-header>
       <div class="row g-3 mb-3">
         <div class="col-6 col-md-3"><stat-card label="Assigned exams" :value="data.examiner.assigned_exams"></stat-card></div>
         <div class="col-6 col-md-3"><stat-card label="Slots" :value="data.examiner.slot_count"></stat-card></div>
         <div class="col-6 col-md-3"><stat-card label="Active bookings" :value="data.examiner.active_bookings"></stat-card></div>
-        <div class="col-6 col-md-3"><stat-card label="Phone" :value="data.examiner.phone || '—'" tone="secondary"></stat-card></div>
+        <div class="col-6 col-md-3"><stat-card label="Phone" :value="data.examiner.phone || '—'"></stat-card></div>
       </div>
       <h2 class="h5">Assigned examinations</h2>
       <div class="list-group mb-3">
@@ -250,8 +250,8 @@ Asha Rao,asha@example.com,9876500001,BS Data Science</pre>
       </template>
     </modal-dialog>
     <form class="row g-2 mb-3" @submit.prevent="load">
-      <div class="col-sm-6 col-lg-4"><input v-model="q" type="search" class="form-control" placeholder="Search name, email, phone"></div>
-      <div class="col-sm-4 col-lg-3"><select v-model="active" class="form-select" @change="load">
+      <div class="col-sm-6 col-lg-4"><input v-model="q" type="search" class="form-control" aria-label="Search name, email, phone" placeholder="Search name, email, phone"></div>
+      <div class="col-sm-4 col-lg-3"><select aria-label="Account status" v-model="active" class="form-select" @change="load">
         <option value="">All</option><option value="true">Active</option><option value="false">Deactivated</option></select></div>
       <div class="col-auto"><button class="btn btn-outline-primary">Search</button></div>
     </form>
@@ -292,7 +292,7 @@ export const AdminStudentDetail = {
     <error-alert :error="error"></error-alert>
     <loading-block v-if="!data && !error"></loading-block>
     <template v-if="data">
-      <page-header :title="data.student.name" :subtitle="'Student ID ' + data.student.id + ' · ' + data.student.email" back="/admin/students"></page-header>
+      <page-header :title="data.student.name" :subtitle="'Student ID ' + data.student.id + ', ' + data.student.email" back="/admin/students"></page-header>
       <h2 class="h5">Examination history</h2>
       <empty-state v-if="!data.bookings.length" text="No bookings yet."></empty-state>
       <div v-else class="table-responsive bg-surface border rounded">

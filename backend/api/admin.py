@@ -204,7 +204,7 @@ def build_charts():
             "values": [per_day.get(d.isoformat(), 0) for d in days],
         },
         "popular_exams": {
-            "labels": [f"{code} · {name}" for name, code, _ in popular],
+            "labels": [f"{name} ({code})" for name, code, _ in popular],
             "values": [count for _, _, count in popular],
         },
         "examiner_workload": {

@@ -17,6 +17,11 @@
   --emp-red: #b4372f;
   --emp-green: #2e7d57;
   --emp-sheet-line: rgba(30, 58, 92, 0.07);
+  /* Chart series, in fixed order; checked with the dataviz palette validator for each theme. */
+  --emp-series-1: #257de0;
+  --emp-series-2: #f47230;
+  --emp-series-3: #00b894;
+  --emp-series-4: #f2a600;
 
   --bs-body-font-family: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
   --bs-body-bg: var(--emp-paper);
@@ -63,6 +68,10 @@
   --emp-red: #f08a80;
   --emp-green: #6cc59a;
   --emp-sheet-line: rgba(142, 178, 230, 0.06);
+  --emp-series-1: #338ced;
+  --emp-series-2: #e76624;
+  --emp-series-3: #00a888;
+  --emp-series-4: #d28e05;
 
   --bs-body-bg: var(--emp-paper);
   --bs-body-bg-rgb: 21, 27, 38;
@@ -112,6 +121,22 @@ h1.h3 {
 
 h2.h5 {
   font-weight: 700;
+}
+
+/* Skip link and the focus target used after each page change. */
+.skip-link:focus {
+  position: fixed !important;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 1100;
+  padding: 0.5rem 1rem;
+  background: var(--emp-ink);
+  color: var(--emp-on-ink);
+  border-radius: 6px;
+}
+
+main:focus {
+  outline: none;
 }
 
 .bg-surface {
@@ -262,6 +287,20 @@ h2.h5 {
   --bs-btn-hover-color: var(--emp-on-ink);
 }
 
+/* Bootstrap's grey is a fixed #6c757d, too faint on the dark theme; use the secondary text ink instead. */
+.btn-outline-secondary {
+  --bs-btn-color: rgb(var(--bs-secondary-rgb));
+  --bs-btn-border-color: rgba(var(--bs-secondary-rgb), 0.6);
+  --bs-btn-hover-color: var(--emp-on-ink);
+  --bs-btn-hover-bg: rgb(var(--bs-secondary-rgb));
+  --bs-btn-hover-border-color: rgb(var(--bs-secondary-rgb));
+  --bs-btn-active-color: var(--emp-on-ink);
+  --bs-btn-active-bg: rgb(var(--bs-secondary-rgb));
+  --bs-btn-active-border-color: rgb(var(--bs-secondary-rgb));
+  --bs-btn-disabled-color: rgb(var(--bs-secondary-rgb));
+  --bs-btn-disabled-border-color: rgba(var(--bs-secondary-rgb), 0.6);
+}
+
 .progress {
   --bs-progress-bar-bg: var(--emp-ink);
   --bs-progress-bg: var(--bs-tertiary-bg);
@@ -295,6 +334,12 @@ a:focus-visible,
 
 .emp-nav .nav-link {
   font-weight: 700;
+}
+
+/* With large text the links wrap onto a second row instead of pushing the page sideways. */
+.emp-nav .navbar-collapse,
+.emp-nav .navbar-nav {
+  flex-wrap: wrap;
 }
 
 @media (min-width: 992px) {

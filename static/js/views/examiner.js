@@ -19,9 +19,9 @@ export const ExaminerDashboard = {
     <template v-if="data">
       <div class="row g-3 mb-3">
         <div class="col-6 col-lg-3"><stat-card label="Assigned examinations" :value="data.counts.assigned_exams" to="/examiner/examinations"></stat-card></div>
-        <div class="col-6 col-lg-3"><stat-card label="Created slots" :value="data.counts.slots" :hint="data.counts.upcoming_slots + ' upcoming'" tone="info"></stat-card></div>
-        <div class="col-6 col-lg-3"><stat-card label="Booked students" :value="data.counts.booked_students" to="/examiner/students" tone="primary"></stat-card></div>
-        <div class="col-6 col-lg-3"><stat-card label="Pending evaluations" :value="data.counts.pending_evaluations" :hint="data.counts.evaluated + ' evaluated'" tone="warning"></stat-card></div>
+        <div class="col-6 col-lg-3"><stat-card label="Created slots" :value="data.counts.slots" :hint="data.counts.upcoming_slots + ' upcoming'"></stat-card></div>
+        <div class="col-6 col-lg-3"><stat-card label="Booked students" :value="data.counts.booked_students" to="/examiner/students"></stat-card></div>
+        <div class="col-6 col-lg-3"><stat-card label="Pending evaluations" :value="data.counts.pending_evaluations" :hint="data.counts.evaluated + ' evaluated'"></stat-card></div>
       </div>
       <div class="row g-3">
         <div class="col-lg-7">
@@ -29,7 +29,7 @@ export const ExaminerDashboard = {
             <div class="list-group list-group-flush">
               <router-link v-for="e in data.examinations" :key="e.id" :to="'/examiner/examinations/' + e.id" class="list-group-item list-group-item-action">
                 <div class="d-flex justify-content-between"><span class="fw-semibold">{{ e.name }}</span><status-badge :status="e.status" :label="e.status_label"></status-badge></div>
-                <div class="small text-secondary">{{ e.course.code }} · {{ e.exam_type_label }} · {{ e.my_slots }} slot(s) by you</div>
+                <div class="small text-secondary">{{ e.course.code }}, {{ e.exam_type_label }}, {{ e.my_slots }} slot(s) by you</div>
                 <div class="small" :class="e.slot_creation_block_reason ? 'text-secondary' : 'text-success'">
                   {{ e.slot_creation_block_reason || 'Slot creation is open until ' + $f.fmtDateTime(e.slot_creation_end) }}</div>
               </router-link>
@@ -42,7 +42,7 @@ export const ExaminerDashboard = {
             <div class="list-group list-group-flush">
               <router-link v-for="b in data.pending_evaluations" :key="b.id" :to="'/examiner/evaluate/' + b.id" class="list-group-item list-group-item-action">
                 <div class="d-flex justify-content-between"><span>{{ b.student.name }}</span><status-badge :status="b.evaluation_status"></status-badge></div>
-                <div class="small text-secondary">{{ b.exam.name }} · {{ $f.fmtSlot(b.slot) }}</div>
+                <div class="small text-secondary">{{ b.exam.name }}, {{ $f.fmtSlot(b.slot) }}</div>
               </router-link>
               <div v-if="!data.pending_evaluations.length" class="list-group-item text-secondary">Nothing pending.</div>
             </div>
@@ -85,10 +85,10 @@ export const ExaminerExams = {
               <h2 class="h6 mb-0">{{ e.name }}</h2><status-badge :status="e.status" :label="e.status_label"></status-badge>
             </div>
             <div class="small text-secondary mb-2">{{ e.course.code }} – {{ e.course.name }}</div>
-            <div class="small">{{ e.exam_type_label }} · {{ e.duration_minutes }} min · {{ e.maximum_marks }} marks</div>
+            <div class="small">{{ e.exam_type_label }}, {{ e.duration_minutes }} min, {{ e.maximum_marks }} marks</div>
             <div class="small">Slot creation: {{ $f.fmtDateTime(e.slot_creation_start) }} → {{ $f.fmtDateTime(e.slot_creation_end) }}</div>
             <div class="small">Booking: {{ $f.fmtDateTime(e.booking_start) }} → {{ $f.fmtDateTime(e.booking_end) }}</div>
-            <div class="small mt-2"><strong>{{ e.my_slots }}</strong> slot(s) by you · rubric {{ e.rubric_total }}%
+            <div class="small mt-2"><strong>{{ e.my_slots }}</strong> slot(s) by you, rubric {{ e.rubric_total }}%
               <span v-if="e.my_completed" class="badge bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle ms-1">Completed by you</span></div>
           </div>
           <div class="card-footer bg-surface d-flex gap-2">
@@ -213,7 +213,7 @@ export const ExaminerExamSlots = {
     <error-alert :error="error"></error-alert>
     <loading-block v-if="!data && !error"></loading-block>
     <template v-if="exam">
-      <page-header :title="exam.name" :subtitle="exam.course.code + ' · ' + exam.exam_type_label + ' · ' + exam.duration_minutes + ' minutes per student'" back="/examiner/examinations">
+      <page-header :title="exam.name" :subtitle="exam.course.code + ', ' + exam.exam_type_label + ', ' + exam.duration_minutes + ' minutes per student'" back="/examiner/examinations">
         <router-link :to="'/examiner/examinations/' + exam.id + '/students'" class="btn btn-sm btn-outline-primary">Booked students</router-link>
         <button class="btn btn-sm btn-primary" :disabled="!canPlan" @click="open()">Create slot</button>
         <button v-if="exam.my_slots && !exam.my_completed" class="btn btn-sm btn-outline-dark" @click="completeExam">Mark examination as completed</button>
@@ -246,7 +246,7 @@ export const ExaminerExamSlots = {
       <div class="card"><div class="card-header bg-surface fw-semibold">Rubric ({{ exam.rubric_total }}%)</div>
         <ul class="list-group list-group-flush">
           <li v-for="c in data.criteria" :key="c.id" class="list-group-item d-flex justify-content-between">
-            <span>{{ c.criterion_name }} <span class="small text-secondary">{{ c.description }}</span></span><span class="small">{{ c.maximum_marks }} marks · {{ c.weightage }}%</span>
+            <span>{{ c.criterion_name }} <span class="small text-secondary">{{ c.description }}</span></span><span class="small">{{ c.maximum_marks }} marks, {{ c.weightage }}%</span>
           </li>
           <li v-if="!data.criteria.length" class="list-group-item text-secondary">The Admin has not defined the rubric yet.</li>
         </ul>
@@ -270,7 +270,7 @@ export const ExaminerExamSlots = {
             <label for="slot-minutes" class="small">Each slot</label>
             <input id="slot-minutes" type="number" class="form-control form-control-sm" style="width: 90px" v-model.number="slotMinutes"
                    :min="exam?.duration_minutes" max="1440" step="1" required>
-            <span class="small">minutes · {{ pieceCount }} slot(s){{ pieceCount > 48 ? ' (max 48)' : '' }}</span>
+            <span class="small">minutes, {{ pieceCount }} slot(s){{ pieceCount > 48 ? ' (max 48)' : '' }}</span>
           </div>
           <div v-if="split" class="form-text">Leftover time shorter than one slot is skipped. If any slot clashes, none are created.</div>
         </div>
@@ -312,12 +312,12 @@ export const ExaminerStudents = {
   },
   template: `
   <div>
-    <page-header :title="data?.examination ? 'Booked students · ' + data.examination.name : 'Booked students'"
+    <page-header :title="data?.examination ? 'Booked students: ' + data.examination.name : 'Booked students'"
                  subtitle="Students who booked your slots. Evaluate them once their slot has started."
                  :back="id ? '/examiner/examinations/' + id : null"></page-header>
     <error-alert :error="error"></error-alert>
     <div v-if="data && data.rubric_ready === false" class="alert alert-warning py-2">The rubric is not complete (must total 100%), so evaluation cannot start yet.</div>
-    <input v-if="data" v-model="filter" type="search" class="form-control mb-3" style="max-width: 360px" placeholder="Filter by student or examination">
+    <input v-if="data" v-model="filter" type="search" class="form-control mb-3" style="max-width: 360px" aria-label="Filter by student or examination" placeholder="Filter by student or examination">
     <loading-block v-if="!data && !error"></loading-block>
     <empty-state v-else-if="data && !rows.length" text="No students booked yet."></empty-state>
     <div v-else-if="data" class="table-responsive bg-surface border rounded">
@@ -410,7 +410,7 @@ export const ExaminerEvaluate = {
     <error-alert :error="error"></error-alert>
     <loading-block v-if="!data && !error"></loading-block>
     <template v-if="data">
-      <page-header :title="'Evaluate · ' + data.booking.student.name" :subtitle="data.examination.name + ' · ' + $f.fmtSlot(data.booking.slot)"
+      <page-header :title="'Evaluate: ' + data.booking.student.name" :subtitle="data.examination.name + ', ' + $f.fmtSlot(data.booking.slot)"
                    :back="'/examiner/examinations/' + data.examination.id + '/students'"></page-header>
       <div v-if="data.block_reason" class="alert alert-info">{{ data.block_reason }}</div>
       <error-alert :error="formError"></error-alert>

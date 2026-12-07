@@ -87,11 +87,11 @@ export const StudentDashboard = {
     <loading-block v-if="!data && !error"></loading-block>
     <template v-if="data">
       <div class="row g-3 mb-3">
-        <div class="col-6 col-lg"><stat-card label="Available examinations" :value="data.counts.available_exams" to="/student/examinations" tone="success"></stat-card></div>
-        <div class="col-6 col-lg"><stat-card label="Available slots" :value="data.counts.available_slots" tone="info"></stat-card></div>
+        <div class="col-6 col-lg"><stat-card label="Available examinations" :value="data.counts.available_exams" to="/student/examinations"></stat-card></div>
+        <div class="col-6 col-lg"><stat-card label="Available slots" :value="data.counts.available_slots"></stat-card></div>
         <div class="col-6 col-lg"><stat-card label="Upcoming examinations" :value="data.counts.upcoming" to="/student/bookings"></stat-card></div>
-        <div class="col-6 col-lg"><stat-card label="Completed" :value="data.counts.completed" tone="secondary"></stat-card></div>
-        <div class="col-12 col-lg"><stat-card label="Published results" :value="data.counts.results" to="/student/results" tone="success"></stat-card></div>
+        <div class="col-6 col-lg"><stat-card label="Completed" :value="data.counts.completed"></stat-card></div>
+        <div class="col-12 col-lg"><stat-card label="Published results" :value="data.counts.results" to="/student/results"></stat-card></div>
       </div>
       <div class="row g-3">
         <div class="col-lg-7">
@@ -107,7 +107,7 @@ export const StudentDashboard = {
             <div class="list-group list-group-flush">
               <router-link v-for="e in data.available_exams" :key="e.id" :to="'/student/examinations/' + e.id" class="list-group-item list-group-item-action">
                 <div class="d-flex justify-content-between"><span class="fw-semibold">{{ e.name }}</span><span class="small">Book by {{ $f.fmtDateTime(e.booking_end) }}</span></div>
-                <div class="small text-secondary">{{ e.course.code }} · {{ e.exam_type_label }} · {{ e.duration_minutes }} min</div>
+                <div class="small text-secondary">{{ e.course.code }}, {{ e.exam_type_label }}, {{ e.duration_minutes }} min</div>
               </router-link>
               <div v-if="!data.available_exams.length" class="list-group-item text-secondary">Nothing is open for booking right now.</div>
             </div>
@@ -118,7 +118,7 @@ export const StudentDashboard = {
             <div class="list-group list-group-flush">
               <router-link v-for="s in data.available_slots" :key="s.id" :to="'/student/examinations/' + s.examination_id" class="list-group-item list-group-item-action">
                 <div class="d-flex justify-content-between"><span>{{ $f.fmtSlot(s) }}</span><span class="small text-success">{{ s.available_seats }} seat(s) left</span></div>
-                <div class="small text-secondary">{{ s.exam_name }} · {{ $f.examinerLabel(s.examiner) }}</div>
+                <div class="small text-secondary">{{ s.exam_name }}, {{ $f.examinerLabel(s.examiner) }}</div>
               </router-link>
               <div v-if="!data.available_slots.length" class="list-group-item text-secondary">No free slots right now.</div>
             </div>
@@ -167,12 +167,12 @@ export const StudentExams = {
   <div>
     <page-header title="Examinations" subtitle="Search and filter examinations; book a slot while booking is open."></page-header>
     <form class="row g-2 mb-3" @submit.prevent="load">
-      <div class="col-12 col-md-4"><input v-model="filters.q" type="search" class="form-control" placeholder="Search examination or course"></div>
-      <div class="col-6 col-md-2"><select v-model="filters.course_id" class="form-select" @change="load"><option value="">All courses</option>
+      <div class="col-12 col-md-4"><input v-model="filters.q" type="search" class="form-control" aria-label="Search examination or course" placeholder="Search examination or course"></div>
+      <div class="col-6 col-md-2"><select aria-label="Course" v-model="filters.course_id" class="form-select" @change="load"><option value="">All courses</option>
         <option v-for="c in courses" :key="c.id" :value="String(c.id)">{{ c.code }}</option></select></div>
-      <div class="col-6 col-md-2"><select v-model="filters.exam_type" class="form-select" @change="load"><option value="">All types</option>
+      <div class="col-6 col-md-2"><select aria-label="Examination type" v-model="filters.exam_type" class="form-select" @change="load"><option value="">All types</option>
         <option v-for="t in EXAM_TYPES" :key="t.value" :value="t.value">{{ t.label }}</option></select></div>
-      <div class="col-6 col-md-2"><select v-model="filters.status" class="form-select" @change="load"><option value="">Any status</option>
+      <div class="col-6 col-md-2"><select aria-label="Status" v-model="filters.status" class="form-select" @change="load"><option value="">Any status</option>
         <option value="slot_creation">Opening soon</option><option value="booking_open">Booking open</option>
         <option value="closed">Closed</option><option value="completed">Completed</option></select></div>
       <div class="col-6 col-md-2 d-flex align-items-center">
@@ -191,7 +191,7 @@ export const StudentExams = {
               <h2 class="h6 mb-0">{{ e.name }}</h2><status-badge :status="e.status" :label="e.status_label"></status-badge>
             </div>
             <div class="small text-secondary mb-2">{{ e.course.code }} – {{ e.course.name }}</div>
-            <div class="small">{{ e.exam_type_label }} · {{ e.duration_minutes }} min · {{ e.maximum_marks }} marks</div>
+            <div class="small">{{ e.exam_type_label }}, {{ e.duration_minutes }} min, {{ e.maximum_marks }} marks</div>
             <div class="small">Booking: {{ $f.fmtDateTime(e.booking_start) }} → {{ $f.fmtDateTime(e.booking_end) }}</div>
             <div v-if="e.my_booking" class="small mt-2 text-success fw-semibold">You have a {{ e.my_booking.status }} booking.</div>
           </div>
@@ -268,7 +268,7 @@ export const StudentExamSlots = {
         <div class="col-lg-4 order-lg-2">
           <div class="card mb-3"><div class="card-body small">
             <div class="mb-1"><status-badge :status="data.examination.status" :label="data.examination.status_label"></status-badge></div>
-            <div>{{ data.examination.exam_type_label }} · {{ data.examination.duration_minutes }} minutes · {{ data.examination.maximum_marks }} marks</div>
+            <div>{{ data.examination.exam_type_label }}, {{ data.examination.duration_minutes }} minutes, {{ data.examination.maximum_marks }} marks</div>
             <div class="mt-1">Booking deadline: <strong>{{ $f.fmtDateTime(data.examination.booking_end) }} {{ $f.TZ }}</strong></div>
             <div v-if="data.examination.instructions" class="mt-2"><div class="fw-semibold">Instructions</div><div class="pre-line">{{ data.examination.instructions }}</div></div>
           </div></div>
@@ -288,8 +288,7 @@ export const StudentExamSlots = {
             <div v-for="s in data.slots" :key="s.id" class="list-group-item d-flex flex-wrap align-items-center gap-2">
               <div class="flex-grow-1">
                 <div class="fw-semibold">{{ $f.fmtSlot(s) }} <span class="small text-secondary">{{ $f.TZ }}</span></div>
-                <div class="small text-secondary">{{ $f.examinerLabel(s.examiner) }} · {{ s.available_seats }} of {{ s.capacity }} seat(s) left
-                  <span v-if="s.waitlist_count"> · {{ s.waitlist_count }} waiting</span></div>
+                <div class="small text-secondary">{{ $f.examinerLabel(s.examiner) }}, {{ s.available_seats }} of {{ s.capacity }} seat(s) left<span v-if="s.waitlist_count">, {{ s.waitlist_count }} waiting</span></div>
               </div>
               <status-badge :status="s.status"></status-badge>
               <button v-if="s.status === 'full' && !data.my_booking" class="btn btn-sm"
@@ -360,7 +359,7 @@ export const StudentBookings = {
           <div v-for="w in data.waitlist" :key="w.slot.id" class="list-group-item d-flex flex-wrap align-items-center gap-2">
             <div class="flex-grow-1">
               <div class="fw-semibold">{{ w.slot.exam_name }} <span class="small text-secondary">{{ w.slot.course_code }}</span></div>
-              <div class="small">{{ $f.fmtSlot(w.slot) }} {{ $f.TZ }} · {{ $f.examinerLabel(w.slot.examiner) }}</div>
+              <div class="small">{{ $f.fmtSlot(w.slot) }} {{ $f.TZ }}, {{ $f.examinerLabel(w.slot.examiner) }}</div>
             </div>
             <span class="badge bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle">Number {{ w.position }} in line</span>
             <button class="btn btn-sm btn-outline-secondary" @click="leaveWaitlist(w)">Leave</button>
@@ -405,8 +404,8 @@ export const StudentResults = {
         type: "bar",
         data: {
           labels: rows.map((r) => r.exam.course_code),
-          datasets: [bar("You", rows.map((r) => r.percentage), "#2a78d6"),
-                     bar("Class average", rows.map((r) => r.class_average_percent), "#eb6834")],
+          datasets: [bar("You", rows.map((r) => r.percentage), "--emp-series-1"),
+                     bar("Class average", rows.map((r) => r.class_average_percent), "--emp-series-2")],
         },
         options: {
           plugins: { legend: { position: "bottom", labels: { boxWidth: 12, usePointStyle: true } },
@@ -430,7 +429,7 @@ export const StudentResults = {
         <router-link :to="'/student/results/' + r.id" class="card h-100 text-decoration-none text-body">
           <div class="card-body">
             <div class="fw-semibold">{{ r.exam.name }} <span v-if="r.is_absent" class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle">Absent</span></div>
-            <div class="small text-secondary">{{ r.exam.course_code }} · {{ $f.fmtDate(r.slot.exam_date) }}</div>
+            <div class="small text-secondary">{{ r.exam.course_code }}, {{ $f.fmtDate(r.slot.exam_date) }}</div>
             <div class="fs-4 fw-bold mt-2">{{ $f.fmtMarks(r.total_marks) }} <span class="fs-6 text-secondary">/ {{ r.exam.maximum_marks }}</span></div>
             <div class="progress" style="height: 6px"><div class="progress-bar" :style="{ width: r.percentage + '%' }"></div></div>
             <div v-if="r.class_average_percent !== null" class="small text-secondary mt-1">Class average {{ r.class_average_percent }}%</div>
@@ -528,12 +527,12 @@ export const StudentScorecard = {
           <div class="col-sm-6">
             <div class="small text-secondary">Student</div>
             <div class="fw-semibold">{{ auth.user.name }}</div>
-            <div class="small">{{ auth.user.email }} · ID {{ auth.user.id }}</div>
+            <div class="small">{{ auth.user.email }}, ID {{ auth.user.id }}</div>
           </div>
           <div class="col-sm-6">
             <div class="small text-secondary">Examination</div>
             <div class="fw-semibold">{{ result.exam.name }}</div>
-            <div class="small">{{ result.exam.course_code }} – {{ result.exam.course_name }} · {{ result.exam.exam_type_label }}</div>
+            <div class="small">{{ result.exam.course_code }} – {{ result.exam.course_name }}, {{ result.exam.exam_type_label }}</div>
           </div>
           <div class="col-sm-6">
             <div class="small text-secondary">Date</div>

@@ -170,7 +170,7 @@ export const ProfileView = {
   template: `
   <div class="row justify-content-center">
     <div class="col-lg-7">
-      <page-header title="My profile" :subtitle="user ? user.email + ' · ' + $f.titleCase(user.role) : ''"></page-header>
+      <page-header title="My profile" :subtitle="user ? user.email + ', ' + $f.titleCase(user.role) : ''"></page-header>
       <error-alert :error="error"></error-alert>
       <div class="card"><div class="card-body">
         <form @submit.prevent="submit">

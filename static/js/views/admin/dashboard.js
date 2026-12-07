@@ -2,8 +2,8 @@
 import { api, qs } from "../../api.js";
 import { notify } from "../../store.js";
 
-// Validated categorical slots (fixed order), text and grid tokens.
-const SERIES = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100"];
+// Validated categorical slots (dataviz validator), light and dark values in app.css.
+const SERIES = ["--emp-series-1", "--emp-series-2", "--emp-series-3", "--emp-series-4"];
 // Text and grid colours come from the theme (chart-card sets Chart.js defaults).
 
 function axes({ horizontal = false } = {}) {
@@ -121,10 +121,10 @@ export const AdminDashboard = {
         <div class="col-6 col-md-4 col-xl-3"><stat-card label="Examinations" :value="stats.examinations" :hint="stats.examinations_by_status.booking_open + ' open for booking'" to="/admin/examinations"></stat-card></div>
         <div class="col-6 col-md-4 col-xl-3"><stat-card label="Students" :value="stats.students" to="/admin/students"></stat-card></div>
         <div class="col-6 col-md-4 col-xl-3"><stat-card label="Examiners" :value="stats.examiners" to="/admin/examiners"></stat-card></div>
-        <div class="col-6 col-md-4 col-xl-3"><stat-card label="Examination slots" :value="stats.slots" to="/admin/slots" tone="info"></stat-card></div>
-        <div class="col-6 col-md-4 col-xl-3"><stat-card label="Bookings" :value="stats.bookings" :hint="stats.completed_bookings + ' completed'" to="/admin/bookings" tone="info"></stat-card></div>
-        <div class="col-6 col-md-4 col-xl-3"><stat-card label="Pending evaluations" :value="stats.pending_evaluations" tone="warning"></stat-card></div>
-        <div class="col-6 col-md-4 col-xl-3"><stat-card label="Published results" :value="stats.published_results" tone="success"></stat-card></div>
+        <div class="col-6 col-md-4 col-xl-3"><stat-card label="Examination slots" :value="stats.slots" to="/admin/slots"></stat-card></div>
+        <div class="col-6 col-md-4 col-xl-3"><stat-card label="Bookings" :value="stats.bookings" :hint="stats.completed_bookings + ' completed'" to="/admin/bookings"></stat-card></div>
+        <div class="col-6 col-md-4 col-xl-3"><stat-card label="Pending evaluations" :value="stats.pending_evaluations"></stat-card></div>
+        <div class="col-6 col-md-4 col-xl-3"><stat-card label="Published results" :value="stats.published_results"></stat-card></div>
       </div>
 
       <div class="row g-3 mb-3">
@@ -151,7 +151,7 @@ export const AdminDashboard = {
           </div>
           <p class="small text-secondary mb-0" v-if="cache">
             Redis cache: <status-badge :status="cache.up ? 'active' : 'failed'" :label="cache.up ? 'connected' : 'unavailable'"></status-badge>
-            · hits {{ cache.hits }} · misses {{ cache.misses }} (this process)
+            <span class="ms-1">{{ cache.hits }} hits, {{ cache.misses }} misses (this process)</span>
           </p>
         </div>
       </div>
@@ -213,7 +213,7 @@ export const AdminSearch = {
         <div class="card h-100"><div class="card-header bg-surface fw-semibold">Examiners ({{ results.examiners.length }})</div>
           <ul class="list-group list-group-flush">
             <li v-for="e in results.examiners" :key="e.id" class="list-group-item">
-              <router-link :to="'/admin/examiners/' + e.id">{{ e.name }}</router-link> <span class="text-secondary small">{{ e.email }} · {{ e.department || '—' }}</span>
+              <router-link :to="'/admin/examiners/' + e.id">{{ e.name }}</router-link> <span class="text-secondary small">{{ e.email }}, {{ e.department || '—' }}</span>
             </li>
             <li v-if="!results.examiners.length" class="list-group-item text-secondary small">No examiners.</li>
           </ul></div>
@@ -232,7 +232,7 @@ export const AdminSearch = {
         <div class="card h-100"><div class="card-header bg-surface fw-semibold">Bookings ({{ results.bookings.length }})</div>
           <ul class="list-group list-group-flush">
             <li v-for="b in results.bookings" :key="b.id" class="list-group-item d-flex justify-content-between">
-              <span>{{ b.student.name }} · {{ b.exam.name }} <span class="text-secondary small">{{ $f.fmtSlot(b.slot) }}</span></span>
+              <span>{{ b.student.name }}, {{ b.exam.name }} <span class="text-secondary small">{{ $f.fmtSlot(b.slot) }}</span></span>
               <status-badge :status="b.status"></status-badge>
             </li>
             <li v-if="!results.bookings.length" class="list-group-item text-secondary small">No bookings.</li>

@@ -74,9 +74,9 @@ export const AdminCourses = {
       <button class="btn btn-primary btn-sm" @click="open()">Add course</button>
     </page-header>
     <form class="row g-2 mb-3" @submit.prevent="load">
-      <div class="col-sm-6 col-lg-4"><input v-model="q" type="search" class="form-control" placeholder="Search code or name"></div>
+      <div class="col-sm-6 col-lg-4"><input v-model="q" type="search" class="form-control" aria-label="Search code or name" placeholder="Search code or name"></div>
       <div class="col-sm-4 col-lg-3">
-        <select v-model="status" class="form-select" @change="load">
+        <select aria-label="Status" v-model="status" class="form-select" @change="load">
           <option value="">All statuses</option><option value="active">Active</option><option value="archived">Archived</option>
         </select>
       </div>

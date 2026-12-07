@@ -86,12 +86,12 @@ export const AdminSlots = {
   <div>
     <page-header title="Examination slots" subtitle="Every examiner's slots. Reschedule or reassign in exceptional situations."></page-header>
     <form class="row g-2 mb-3" @submit.prevent="load">
-      <div class="col-12 col-md-3"><input v-model="filters.q" type="search" class="form-control" placeholder="Search exam, course, examiner"></div>
-      <div class="col-6 col-md-3"><select v-model="filters.exam_id" class="form-select" @change="load"><option value="">All examinations</option>
-        <option v-for="e in exams" :key="e.id" :value="String(e.id)">{{ e.course.code }} · {{ e.name }}</option></select></div>
-      <div class="col-6 col-md-2"><select v-model="filters.examiner_id" class="form-select" @change="load"><option value="">All examiners</option>
+      <div class="col-12 col-md-3"><input v-model="filters.q" type="search" class="form-control" aria-label="Search exam, course, examiner" placeholder="Search exam, course, examiner"></div>
+      <div class="col-6 col-md-3"><select aria-label="Examination" v-model="filters.exam_id" class="form-select" @change="load"><option value="">All examinations</option>
+        <option v-for="e in exams" :key="e.id" :value="String(e.id)">{{ e.course.code }}, {{ e.name }}</option></select></div>
+      <div class="col-6 col-md-2"><select aria-label="Examiner" v-model="filters.examiner_id" class="form-select" @change="load"><option value="">All examiners</option>
         <option v-for="e in examiners" :key="e.id" :value="String(e.id)">{{ e.name }}</option></select></div>
-      <div class="col-6 col-md-2"><select v-model="filters.status" class="form-select" @change="load"><option value="">All statuses</option>
+      <div class="col-6 col-md-2"><select aria-label="Status" v-model="filters.status" class="form-select" @change="load"><option value="">All statuses</option>
         <option v-for="s in ['available','full','cancelled','completed']" :key="s" :value="s">{{ $f.titleCase(s) }}</option></select></div>
       <div class="col-6 col-md-2"><input v-model="filters.date" type="date" class="form-control" @change="load" aria-label="Date"></div>
     </form>
@@ -121,7 +121,7 @@ export const AdminSlots = {
     </div>
 
     <modal-dialog :show="Boolean(editSlot)" title="Reschedule slot" @close="editSlot = null">
-      <p class="small text-secondary" v-if="editSlot">{{ editSlot.exam_name }} with {{ editSlot.examiner.name }} · {{ editSlot.booked }} booked.
+      <p class="small text-secondary" v-if="editSlot">{{ editSlot.exam_name }} with {{ editSlot.examiner.name }}, {{ editSlot.booked }} booked.
         Booked students are emailed when the time changes.</p>
       <error-alert :error="formError"></error-alert>
       <form id="slot-edit" @submit.prevent="saveEdit">
@@ -141,8 +141,8 @@ export const AdminSlots = {
     </modal-dialog>
 
     <modal-dialog :show="Boolean(reassignSlot)" title="Change the assigned examiner" @close="reassignSlot = null">
-      <p class="small" v-if="reassignSlot">{{ reassignSlot.exam_name }} · {{ $f.fmtSlot(reassignSlot) }}<br>Currently: <strong>{{ reassignSlot.examiner.name }}</strong>
-        · {{ reassignSlot.booked }} booked student(s) move with the slot.</p>
+      <p class="small" v-if="reassignSlot">{{ reassignSlot.exam_name }}, {{ $f.fmtSlot(reassignSlot) }}<br>Currently: <strong>{{ reassignSlot.examiner.name }}</strong>.
+        {{ reassignSlot.booked }} booked student(s) move with the slot.</p>
       <error-alert :error="reassignError"></error-alert>
       <label class="form-label" for="reassign-to">New examiner</label>
       <select id="reassign-to" v-model="reassignTo" class="form-select" required>
@@ -225,10 +225,10 @@ export const AdminBookings = {
   <div>
     <page-header title="Bookings" subtitle="Search bookings, reschedule students to another slot or examiner."></page-header>
     <form class="row g-2 mb-3" @submit.prevent="load">
-      <div class="col-12 col-md-4"><input v-model="filters.q" type="search" class="form-control" placeholder="Student, examiner, exam or booking #"></div>
-      <div class="col-6 col-md-4"><select v-model="filters.exam_id" class="form-select" @change="load"><option value="">All examinations</option>
-        <option v-for="e in exams" :key="e.id" :value="String(e.id)">{{ e.course.code }} · {{ e.name }}</option></select></div>
-      <div class="col-6 col-md-2"><select v-model="filters.status" class="form-select" @change="load"><option value="">All statuses</option>
+      <div class="col-12 col-md-4"><input v-model="filters.q" type="search" class="form-control" aria-label="Student, examiner, exam or booking #" placeholder="Student, examiner, exam or booking #"></div>
+      <div class="col-6 col-md-4"><select aria-label="Examination" v-model="filters.exam_id" class="form-select" @change="load"><option value="">All examinations</option>
+        <option v-for="e in exams" :key="e.id" :value="String(e.id)">{{ e.course.code }}, {{ e.name }}</option></select></div>
+      <div class="col-6 col-md-2"><select aria-label="Status" v-model="filters.status" class="form-select" @change="load"><option value="">All statuses</option>
         <option v-for="s in ['booked','completed','cancelled']" :key="s" :value="s">{{ $f.titleCase(s) }}</option></select></div>
       <div class="col-12 col-md-2"><button class="btn btn-outline-primary w-100">Search</button></div>
     </form>
@@ -263,14 +263,14 @@ export const AdminBookings = {
     </div>
 
     <modal-dialog :show="Boolean(moving)" title="Reschedule booking" size="lg" @close="moving = null">
-      <p v-if="moving" class="small"><strong>{{ moving.student.name }}</strong> · {{ moving.exam.name }}<br>
+      <p v-if="moving" class="small"><strong>{{ moving.student.name }}</strong>, {{ moving.exam.name }}<br>
         Current slot: {{ $f.fmtSlot(moving.slot) }} with {{ moving.slot.examiner.name }}</p>
       <error-alert :error="moveError"></error-alert>
       <empty-state v-if="!options.length" text="No other slot of this examination has free seats."></empty-state>
       <div v-else class="list-group">
         <label v-for="s in options" :key="s.id" class="list-group-item d-flex gap-2 align-items-center">
           <input class="form-check-input" type="radio" name="target" :value="s.id" v-model="target">
-          <span class="flex-grow-1">{{ $f.fmtSlot(s) }} · {{ s.examiner.name }}</span>
+          <span class="flex-grow-1">{{ $f.fmtSlot(s) }}, {{ s.examiner.name }}</span>
           <span class="small text-secondary">{{ s.available_seats }} seat(s) left</span>
         </label>
       </div>
@@ -314,7 +314,7 @@ export const AdminExamResults = {
     <error-alert :error="error"></error-alert>
     <loading-block v-if="!data && !error"></loading-block>
     <template v-if="data">
-      <page-header :title="'Results · ' + data.examination.name" :subtitle="data.examination.course.code + ' · max ' + data.examination.maximum_marks + ' marks'"
+      <page-header :title="'Results: ' + data.examination.name" :subtitle="data.examination.course.code + ', max ' + data.examination.maximum_marks + ' marks'"
                    :back="'/admin/examinations/' + data.examination.id">
         <button class="btn btn-success" :disabled="Boolean(data.block_reason) || busy" @click="publish">Publish results</button>
       </page-header>
@@ -322,17 +322,17 @@ export const AdminExamResults = {
       <div v-else-if="data.block_reason" class="alert alert-warning">{{ data.block_reason }}</div>
       <div class="row g-3 mb-3">
         <div class="col-6 col-md"><stat-card label="Eligible" :value="data.counts.eligible"></stat-card></div>
-        <div class="col-6 col-md"><stat-card label="Submitted" :value="data.counts.submitted" tone="success"></stat-card></div>
-        <div class="col-6 col-md"><stat-card label="Drafts" :value="data.counts.draft" tone="info"></stat-card></div>
-        <div class="col-6 col-md"><stat-card label="Not started" :value="data.counts.not_started" tone="warning"></stat-card></div>
-        <div class="col-6 col-md"><stat-card label="Cancelled" :value="data.counts.cancelled" tone="secondary"></stat-card></div>
+        <div class="col-6 col-md"><stat-card label="Submitted" :value="data.counts.submitted"></stat-card></div>
+        <div class="col-6 col-md"><stat-card label="Drafts" :value="data.counts.draft"></stat-card></div>
+        <div class="col-6 col-md"><stat-card label="Not started" :value="data.counts.not_started"></stat-card></div>
+        <div class="col-6 col-md"><stat-card label="Cancelled" :value="data.counts.cancelled"></stat-card></div>
       </div>
       <div v-if="data.stats.evaluated" class="row g-3 mb-3">
         <div class="col-6 col-md-3"><stat-card label="Average" :value="data.stats.average === null ? '—' : $f.fmtMarks(data.stats.average)"
-             :hint="data.stats.average_percent === null ? 'no students present' : data.stats.average_percent + '% of ' + data.examination.maximum_marks" tone="primary"></stat-card></div>
-        <div class="col-6 col-md-3"><stat-card label="Highest" :value="data.stats.highest === null ? '—' : $f.fmtMarks(data.stats.highest)" tone="success"></stat-card></div>
-        <div class="col-6 col-md-3"><stat-card label="Lowest" :value="data.stats.lowest === null ? '—' : $f.fmtMarks(data.stats.lowest)" tone="warning"></stat-card></div>
-        <div class="col-6 col-md-3"><stat-card label="Absent" :value="data.stats.absent" tone="danger"></stat-card></div>
+             :hint="data.stats.average_percent === null ? 'no students present' : data.stats.average_percent + '% of ' + data.examination.maximum_marks"></stat-card></div>
+        <div class="col-6 col-md-3"><stat-card label="Highest" :value="data.stats.highest === null ? '—' : $f.fmtMarks(data.stats.highest)"></stat-card></div>
+        <div class="col-6 col-md-3"><stat-card label="Lowest" :value="data.stats.lowest === null ? '—' : $f.fmtMarks(data.stats.lowest)"></stat-card></div>
+        <div class="col-6 col-md-3"><stat-card label="Absent" :value="data.stats.absent"></stat-card></div>
       </div>
       <empty-state v-if="!data.bookings.length" text="No bookings for this examination."></empty-state>
       <div v-else class="table-responsive bg-surface border rounded">

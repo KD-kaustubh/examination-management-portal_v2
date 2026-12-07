@@ -49,17 +49,17 @@ export const AdminExaminations = {
       <router-link to="/admin/examinations/new" class="btn btn-primary btn-sm">New examination</router-link>
     </page-header>
     <form class="row g-2 mb-3" @submit.prevent="load">
-      <div class="col-12 col-md-4"><input v-model="filters.q" type="search" class="form-control" placeholder="Search name or course"></div>
+      <div class="col-12 col-md-4"><input v-model="filters.q" type="search" class="form-control" aria-label="Search name or course" placeholder="Search name or course"></div>
       <div class="col-6 col-md-2">
-        <select v-model="filters.course_id" class="form-select" @change="load"><option value="">All courses</option>
+        <select aria-label="Course" v-model="filters.course_id" class="form-select" @change="load"><option value="">All courses</option>
           <option v-for="c in courses" :key="c.id" :value="String(c.id)">{{ c.code }}</option></select>
       </div>
       <div class="col-6 col-md-2">
-        <select v-model="filters.exam_type" class="form-select" @change="load"><option value="">All types</option>
+        <select aria-label="Examination type" v-model="filters.exam_type" class="form-select" @change="load"><option value="">All types</option>
           <option v-for="t in EXAM_TYPES" :key="t.value" :value="t.value">{{ t.label }}</option></select>
       </div>
       <div class="col-6 col-md-2">
-        <select v-model="filters.status" class="form-select" @change="load"><option value="">All statuses</option>
+        <select aria-label="Status" v-model="filters.status" class="form-select" @change="load"><option value="">All statuses</option>
           <option v-for="s in EXAM_STATUSES" :key="s.value" :value="s.value">{{ s.label }}</option></select>
       </div>
       <div class="col-6 col-md-2"><button class="btn btn-outline-primary w-100">Search</button></div>
@@ -75,7 +75,7 @@ export const AdminExaminations = {
         <tbody>
           <tr v-for="e in shown" :key="e.id" class="cursor-pointer" @click="$router.push('/admin/examinations/' + e.id)">
             <td><router-link :to="'/admin/examinations/' + e.id" class="fw-semibold">{{ e.name }}</router-link>
-              <div class="small text-secondary">{{ e.course.code }} · {{ e.duration_minutes }} min · {{ e.maximum_marks }} marks</div></td>
+              <div class="small text-secondary">{{ e.course.code }}, {{ e.duration_minutes }} min, {{ e.maximum_marks }} marks</div></td>
             <td>{{ e.exam_type_label }}</td>
             <td class="d-none d-lg-table-cell small">{{ $f.fmtDateTime(e.slot_creation_start) }}<br>→ {{ $f.fmtDateTime(e.slot_creation_end) }}</td>
             <td class="d-none d-lg-table-cell small">{{ $f.fmtDateTime(e.booking_start) }}<br>→ {{ $f.fmtDateTime(e.booking_end) }}</td>
@@ -312,7 +312,7 @@ export const AdminExamDetail = {
     <error-alert :error="error"></error-alert>
     <loading-block v-if="!data && !error"></loading-block>
     <template v-if="exam">
-      <page-header :title="exam.name" :subtitle="exam.course.code + ' – ' + exam.course.name + ' · ' + exam.exam_type_label" back="/admin/examinations">
+      <page-header :title="exam.name" :subtitle="exam.course.code + ' – ' + exam.course.name + ', ' + exam.exam_type_label" back="/admin/examinations">
         <router-link :to="{ path: '/admin/slots', query: { exam_id: exam.id } }" class="btn btn-sm btn-outline-primary">View slots</router-link>
         <router-link :to="{ path: '/admin/bookings', query: { exam_id: exam.id } }" class="btn btn-sm btn-outline-primary">View bookings</router-link>
         <router-link :to="'/admin/examinations/' + exam.id + '/results'" class="btn btn-sm btn-primary">Results</router-link>
@@ -358,7 +358,7 @@ export const AdminExamDetail = {
         <div class="row g-3">
           <div class="col-6 col-md-3"><stat-card label="Examiners" :value="exam.examiner_count"></stat-card></div>
           <div class="col-6 col-md-3"><stat-card label="Slots" :value="exam.slot_count"></stat-card></div>
-          <div class="col-6 col-md-3"><stat-card label="Rubric" :value="exam.rubric_total + '%'" :tone="exam.rubric_ready ? 'success' : 'warning'"></stat-card></div>
+          <div class="col-6 col-md-3"><stat-card label="Rubric" :value="exam.rubric_total + '%'"></stat-card></div>
           <div class="col-6 col-md-3"><stat-card label="Max marks" :value="exam.maximum_marks"></stat-card></div>
         </div>
         <div v-if="exam.instructions" class="card mt-3"><div class="card-body"><div class="fw-semibold mb-1">Instructions</div><div class="pre-line">{{ exam.instructions }}</div></div></div>
@@ -373,7 +373,7 @@ export const AdminExamDetail = {
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
           <div class="flex-grow-1" style="max-width: 420px">
             <div class="small mb-1">Total weightage: <strong>{{ exam.rubric_total }}%</strong> of 100%
-              <span v-if="exam.rubric_ready" class="text-success">· ready for evaluation</span></div>
+              <span v-if="exam.rubric_ready" class="text-success">(ready for evaluation)</span></div>
             <div class="progress" role="progressbar" :aria-valuenow="exam.rubric_total" aria-valuemin="0" aria-valuemax="100">
               <div class="progress-bar" :class="exam.rubric_ready ? 'bg-success' : 'bg-warning'" :style="{ width: Math.min(exam.rubric_total, 100) + '%' }"></div>
             </div>
@@ -403,7 +403,7 @@ export const AdminExamDetail = {
       <div v-if="tab === 'examiners'">
         <form class="row g-2 mb-3" @submit.prevent="assign">
           <div class="col-sm-8 col-lg-5">
-            <select v-model="assignId" class="form-select" required>
+            <select aria-label="Examiner to assign" v-model="assignId" class="form-select" required>
               <option value="" disabled>Choose an examiner to assign</option>
               <option v-for="e in data.available_examiners" :key="e.id" :value="e.id">{{ e.name }} ({{ e.department || e.email }})</option>
             </select>
@@ -415,7 +415,7 @@ export const AdminExamDetail = {
         <div v-else class="list-group">
           <div v-for="e in data.examiners" :key="e.id" class="list-group-item d-flex justify-content-between align-items-center">
             <div><router-link :to="'/admin/examiners/' + e.id" class="fw-semibold">{{ e.name }}</router-link>
-              <div class="small text-secondary">{{ e.email }} · {{ e.department || '—' }} · {{ e.slot_count }} slot(s)</div></div>
+              <div class="small text-secondary">{{ e.email }}, {{ e.department || '—' }}, {{ e.slot_count }} slot(s)</div></div>
             <button class="btn btn-sm btn-outline-danger" :disabled="e.slot_count > 0" :title="e.slot_count ? 'Has slots for this examination' : ''" @click="unassign(e)">Unassign</button>
           </div>
         </div>

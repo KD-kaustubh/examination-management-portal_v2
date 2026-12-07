@@ -7,9 +7,15 @@ import { auth, notify } from "./store.js";
 
 const App = {
   data: () => ({ auth }),
+  methods: {
+    skipToMain() {
+      document.getElementById("main")?.focus();
+    },
+  },
   template: `
+  <a href="#main" class="skip-link visually-hidden-focusable" @click.prevent="skipToMain">Skip to main content</a>
   <app-navbar v-if="auth.loggedIn"></app-navbar>
-  <main :class="auth.loggedIn ? 'container-xl py-4 px-3 px-lg-4' : ''">
+  <main id="main" tabindex="-1" :class="auth.loggedIn ? 'container-xl py-4 px-3 px-lg-4' : ''">
     <router-view :key="$route.fullPath"></router-view>
   </main>
   <toast-host></toast-host>`,

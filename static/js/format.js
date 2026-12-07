@@ -18,7 +18,7 @@ export function fmtDateTime(value) {
 
 export function fmtSlot(slot) {
   if (!slot) return "—";
-  return `${fmtDate(slot.exam_date)} · ${slot.start_time}–${slot.end_time}`;
+  return `${fmtDate(slot.exam_date)}, ${slot.start_time}–${slot.end_time}`;
 }
 
 export function fmtMarks(value) {

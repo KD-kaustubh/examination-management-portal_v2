@@ -133,8 +133,7 @@ export const ToastHost = {
 };
 
 export const StatCard = {
-  // tone is accepted for older call sites; the figures are all set in the same ink now.
-  props: { label: String, value: [Number, String], hint: String, tone: String, to: [String, Object] },
+  props: { label: String, value: [Number, String], hint: String, to: [String, Object] },
   template: `
   <component :is="to ? 'router-link' : 'div'" :to="to" class="card stat-card h-100 text-decoration-none">
     <div class="card-body py-3">
@@ -214,17 +213,51 @@ export const PageHeader = {
 };
 
 // A Vue-controlled Bootstrap modal (no Bootstrap JS needed).
+let modalCount = 0;
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 export const ModalDialog = {
   props: { show: Boolean, title: String, size: { type: String, default: "" } },
   emits: ["close"],
+  data: () => ({ titleId: `modal-title-${++modalCount}` }),
+  watch: {
+    show(open) {
+      if (open) {
+        // Keyboard users land inside the dialog and return to where they were when it closes.
+        this.returnFocus = document.activeElement;
+        this.$nextTick(() => (this.$refs.dialog?.querySelector(FOCUSABLE) || this.$refs.dialog)?.focus());
+      } else {
+        this.returnFocus?.focus?.();
+      }
+    },
+  },
+  methods: {
+    onKeydown(event) {
+      if (event.key === "Escape") {
+        this.$emit("close");
+      } else if (event.key === "Tab") {
+        const items = [...this.$refs.dialog.querySelectorAll(FOCUSABLE)];
+        if (!items.length) return;
+        const [first, last] = [items[0], items[items.length - 1]];
+        if (event.shiftKey && document.activeElement === first) {
+          last.focus();
+          event.preventDefault();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          first.focus();
+          event.preventDefault();
+        }
+      }
+    },
+  },
   template: `
   <teleport to="body">
     <div v-if="show">
-      <div class="modal d-block" tabindex="-1" role="dialog" aria-modal="true" @click.self="$emit('close')">
+      <div ref="dialog" class="modal d-block" tabindex="-1" role="dialog" aria-modal="true" :aria-labelledby="titleId"
+           @click.self="$emit('close')" @keydown="onKeydown">
         <div class="modal-dialog modal-dialog-scrollable modal-fullscreen-sm-down" :class="size ? 'modal-' + size : ''">
           <div class="modal-content">
             <div class="modal-header">
-              <h2 class="modal-title fs-5">{{ title }}</h2>
+              <h2 class="modal-title fs-5" :id="titleId">{{ title }}</h2>
               <button type="button" class="btn-close" aria-label="Close" @click="$emit('close')"></button>
             </div>
             <div class="modal-body"><slot></slot></div>
@@ -305,10 +338,36 @@ export const FormField = {
 };
 
 // Chart.js wrapper: re-renders when `config` changes.
+// Chart.js is only needed on pages with charts, so it is loaded on first use.
+let chartJs = null;
+function loadChartJs() {
+  chartJs ||= new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js";
+    script.onload = resolve;
+    script.onerror = () => {
+      chartJs = null;
+      reject(new Error("Chart.js could not be loaded."));
+    };
+    document.head.appendChild(script);
+  });
+  return chartJs;
+}
+
 export const ChartCard = {
   props: { title: String, config: Object, height: { type: Number, default: 260 } },
-  data: () => ({ theme }),
-  mounted() {
+  data: () => ({ theme, showTable: false }),
+  computed: {
+    // The same numbers as a table: the text alternative, and the view for anyone who can't tell the colours apart.
+    table() {
+      const data = this.config?.data;
+      if (!data) return null;
+      const series = data.datasets.map((d, i) => d.label || (data.datasets.length === 1 ? "Value" : `Series ${i + 1}`));
+      return { series, rows: data.labels.map((label, i) => [label, ...data.datasets.map((d) => d.data[i] ?? "—")]) };
+    },
+  },
+  async mounted() {
+    await loadChartJs().catch(() => {});
     this.render();
   },
   beforeUnmount() {
@@ -325,7 +384,8 @@ export const ChartCard = {
       if (!this.config || !window.Chart) return;
       const css = getComputedStyle(document.documentElement);
       // Dataset colours written as "--token" are read from the current theme.
-      const resolve = (value) => (typeof value === "string" && value.startsWith("--") ? css.getPropertyValue(value).trim() : value);
+      const token = (value) => (typeof value === "string" && value.startsWith("--") ? css.getPropertyValue(value).trim() : value);
+      const resolve = (value) => (Array.isArray(value) ? value.map(token) : token(value));
       window.Chart.defaults.color = css.getPropertyValue("--bs-secondary-color").trim();
       window.Chart.defaults.borderColor = css.getPropertyValue("--emp-rule").trim();
       window.Chart.defaults.font.family = css.getPropertyValue("--bs-body-font-family").trim();
@@ -342,8 +402,24 @@ export const ChartCard = {
   },
   template: `
   <div class="card h-100">
-    <div class="card-header bg-surface fw-semibold">{{ title }}</div>
-    <div class="card-body"><div :style="{ height: height + 'px' }"><canvas ref="canvas"></canvas></div></div>
+    <div class="card-header bg-surface d-flex justify-content-between align-items-center gap-2">
+      <span class="fw-semibold">{{ title }}</span>
+      <button v-if="table" type="button" class="btn btn-sm btn-link p-0" :aria-expanded="String(showTable)"
+              @click="showTable = !showTable">{{ showTable ? 'Show chart' : 'Show table' }}</button>
+    </div>
+    <div class="card-body">
+      <div v-show="!showTable" :style="{ height: height + 'px' }">
+        <canvas ref="canvas" role="img" :aria-label="title + '. The same data is available with Show table.'"></canvas>
+      </div>
+      <div v-if="table && showTable" class="table-responsive" :style="{ maxHeight: height + 'px' }">
+        <table class="table table-sm mb-0">
+          <caption class="visually-hidden">{{ title }}</caption>
+          <thead class="emp-thead"><tr><th scope="col"></th><th v-for="s in table.series" :key="s" scope="col" class="text-end">{{ s }}</th></tr></thead>
+          <tbody><tr v-for="row in table.rows" :key="row[0]"><th scope="row" class="fw-normal">{{ row[0] }}</th>
+            <td v-for="(value, i) in row.slice(1)" :key="i" class="text-end">{{ value }}</td></tr></tbody>
+        </table>
+      </div>
+    </div>
   </div>`,
 };
 
