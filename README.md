@@ -10,6 +10,9 @@ once the Admin publishes them.
 V2 is a single-page application: a **Flask JSON API** (JWT auth) with a
 **Vue 3** frontend, **Redis** caching and **Celery** background jobs.
 
+**Live demo:** <https://emp-portal-1i4w.onrender.com> (free hosting: the first
+visit after a quiet spell can take about a minute while the app wakes up).
+
 ## Technology stack
 
 | Area | Technology |
