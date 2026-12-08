@@ -42,6 +42,9 @@ class Config:
     AUTO_CREATE_ADMIN = True
 
     APP_BASE_URL = os.environ.get("APP_BASE_URL", "http://127.0.0.1:5000")
+    # Proxies in front of the app (1 on Render). Only set it behind a proxy:
+    # otherwise clients could fake X-Forwarded-For and dodge the login limit.
+    PROXY_FIX_HOPS = int(os.environ.get("PROXY_FIX_HOPS", "0"))
 
     # Email (MailHog/Mailpit listens on 1025 by default).
     MAIL_SERVER = os.environ.get("MAIL_SERVER", "localhost")

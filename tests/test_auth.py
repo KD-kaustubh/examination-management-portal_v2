@@ -1,7 +1,9 @@
 from helpers import PASSWORD, find_user, login
 
+from app import create_app
 from backend.cache import MemoryStore
 from backend.models import User, db
+from config import TestConfig
 
 
 def register(client, **overrides):
@@ -171,6 +173,23 @@ def test_login_is_blocked_after_five_failures(client, users):
     assert blocked.status_code == 429 and "Too many" in blocked.get_json()["error"]
     # Another account is not affected.
     assert client.post("/api/auth/login", json={"email": "student2@example.com", "password": PASSWORD}).status_code == 200
+
+
+def test_failed_logins_behind_a_proxy_do_not_lock_out_other_clients(monkeypatch):
+    # When deployed, every request arrives through the host's proxy; the limit must key on the real client.
+    monkeypatch.setattr(TestConfig, "PROXY_FIX_HOPS", 1)
+    app = create_app(TestConfig)
+    with app.app_context():
+        db.session.add(User(name="Stu", email="student@example.com", password=PASSWORD, role="student"))
+        db.session.commit()
+    client = app.test_client()
+    attacker = {"X-Forwarded-For": "203.0.113.5"}
+    for _ in range(5):
+        client.post("/api/auth/login", headers=attacker, json={"email": "student@example.com", "password": "wrong"})
+    blocked = client.post("/api/auth/login", headers=attacker, json={"email": "student@example.com", "password": PASSWORD})
+    assert blocked.status_code == 429
+    owner = {"X-Forwarded-For": "198.51.100.7"}
+    assert client.post("/api/auth/login", headers=owner, json={"email": "student@example.com", "password": PASSWORD}).status_code == 200
 
 
 def test_successful_login_resets_the_failure_count(client, users):
