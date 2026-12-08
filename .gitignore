@@ -18,3 +18,6 @@ instance/*
 *.sqlite
 *.sqlite3
 *.db
+
+# Design tool (impeccable) settings and audit reports
+.impeccable/
