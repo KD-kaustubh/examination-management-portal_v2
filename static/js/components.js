@@ -125,7 +125,7 @@ export const ToastHost = {
     <div v-for="t in toasts.items" :key="t.id" class="toast show align-items-center border"
          :class="toastClass(t.type)" role="status" aria-live="polite">
       <div class="d-flex">
-        <div class="toast-body fw-bold">{{ t.message }}</div>
+        <div class="toast-body fw-semibold">{{ t.message }}</div>
         <button type="button" class="btn-close me-2 m-auto" aria-label="Close" @click="dismiss(t.id)"></button>
       </div>
     </div>

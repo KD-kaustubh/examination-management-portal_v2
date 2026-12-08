@@ -447,7 +447,7 @@ export const ExaminerEvaluate = {
         <div class="col-lg-4">
           <div class="card sticky-lg-top" style="top: 80px"><div class="card-body text-center">
             <div class="small text-secondary text-uppercase">Weighted total</div>
-            <div class="display-6 fw-bold text-primary">{{ $f.fmtMarks(Math.round(total * 100) / 100) }}</div>
+            <div class="display-6 fw-semibold text-primary">{{ $f.fmtMarks(Math.round(total * 100) / 100) }}</div>
             <div class="text-secondary">out of {{ data.examination.maximum_marks }}</div>
             <div class="mt-2"><status-badge :status="data.evaluation?.status || 'not_started'"></status-badge>
               <span v-if="data.evaluation?.is_absent" class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle ms-1">Absent</span></div>

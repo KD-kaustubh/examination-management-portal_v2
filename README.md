@@ -19,7 +19,7 @@ visit after a quiet spell can take about a minute while the app wakes up).
 |---|---|
 | API | Flask 3.1, Flask-JWT-Extended (token auth, role claim) |
 | Database | SQLite through Flask-SQLAlchemy (tables created from the models) |
-| UI | Vue 3 + Vue Router 4 (CDN, no build step), Bootstrap 5.3, Chart.js 4; Crimson Pro and Atkinson Hyperlegible (Google Fonts) |
+| UI | Vue 3 + Vue Router 4 (CDN, no build step), Bootstrap 5.3, Chart.js 4; Crimson Pro and Source Sans 3 (Google Fonts) |
 | Entry point | One Jinja2 template (`templates/index.html`) that loads the Vue app |
 | Caching | Redis (redis-py), with TTLs and invalidation on writes |
 | Batch jobs | Celery 5 with Redis as broker and result backend, Celery beat for schedules |

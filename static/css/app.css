@@ -23,7 +23,7 @@
   --emp-series-3: #00b894;
   --emp-series-4: #f2a600;
 
-  --bs-body-font-family: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --bs-body-font-family: "Source Sans 3", system-ui, -apple-system, "Segoe UI", sans-serif;
   --bs-body-bg: var(--emp-paper);
   --bs-body-bg-rgb: 245, 247, 246;
   --bs-body-color: #1c2430;
@@ -102,8 +102,17 @@
 }
 
 body {
-  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
+}
+
+/* Bootstrap badges are bold by default; semi-bold matches the rest of the text. */
+.badge {
+  --bs-badge-font-weight: 600;
+}
+
+/* Same-width digits only where numbers line up in columns. */
+.table {
+  font-variant-numeric: tabular-nums;
 }
 
 /* Serif only for page titles and the numbers that matter. */
@@ -120,7 +129,7 @@ h1.h3 {
 }
 
 h2.h5 {
-  font-weight: 700;
+  font-weight: 600;
 }
 
 /* Skip link and the focus target used after each page change. */
@@ -180,7 +189,7 @@ main:focus {
 .emp-thead th {
   background-color: var(--bs-tertiary-bg);
   color: var(--bs-secondary-color);
-  font-weight: 700;
+  font-weight: 600;
   font-size: 0.85rem;
   border-bottom: 2px solid var(--emp-rule);
 }
@@ -205,7 +214,7 @@ main:focus {
 
 /* Buttons in ink, red and green; a small press answers every click. */
 .btn {
-  --bs-btn-font-weight: 700;
+  --bs-btn-font-weight: 600;
   transition: transform 120ms ease, background-color 150ms ease, color 150ms ease, border-color 150ms ease;
 }
 
@@ -333,7 +342,7 @@ a:focus-visible,
 }
 
 .emp-nav .nav-link {
-  font-weight: 700;
+  font-weight: 600;
 }
 
 /* With large text the links wrap onto a second row instead of pushing the page sideways. */
@@ -476,7 +485,7 @@ input::-ms-clear {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-weight: 700;
+  font-weight: 600;
   position: relative;
   z-index: 1;
   margin-bottom: 0.25rem;
@@ -501,7 +510,7 @@ input::-ms-clear {
 
 .stage.current {
   color: var(--bs-body-color);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 /* The hall ticket: the one bold element. Login card and students' booked slots. */
@@ -562,7 +571,7 @@ input::-ms-clear {
 
 .ticket-when {
   font-size: 1.1rem;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .stamp {
@@ -585,7 +594,7 @@ input::-ms-clear {
 .stamp small {
   font-family: var(--bs-body-font-family);
   font-size: 0.7rem;
-  font-weight: 700;
+  font-weight: 600;
   margin-top: 0.2rem;
 }
 

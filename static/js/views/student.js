@@ -430,7 +430,7 @@ export const StudentResults = {
           <div class="card-body">
             <div class="fw-semibold">{{ r.exam.name }} <span v-if="r.is_absent" class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle">Absent</span></div>
             <div class="small text-secondary">{{ r.exam.course_code }}, {{ $f.fmtDate(r.slot.exam_date) }}</div>
-            <div class="fs-4 fw-bold mt-2">{{ $f.fmtMarks(r.total_marks) }} <span class="fs-6 text-secondary">/ {{ r.exam.maximum_marks }}</span></div>
+            <div class="fs-4 fw-semibold mt-2">{{ $f.fmtMarks(r.total_marks) }} <span class="fs-6 text-secondary">/ {{ r.exam.maximum_marks }}</span></div>
             <div class="progress" style="height: 6px"><div class="progress-bar" :style="{ width: r.percentage + '%' }"></div></div>
             <div v-if="r.class_average_percent !== null" class="small text-secondary mt-1">Class average {{ r.class_average_percent }}%</div>
             <div class="small text-secondary mt-2 text-truncate">{{ r.remarks || 'No remarks' }}</div>
@@ -463,7 +463,7 @@ export const StudentResultDetail = {
         <div class="col-lg-4">
           <div class="card text-center"><div class="card-body">
             <div class="small text-secondary text-uppercase">Total marks</div>
-            <div class="display-6 fw-bold text-primary">{{ $f.fmtMarks(result.total_marks) }}</div>
+            <div class="display-6 fw-semibold text-primary">{{ $f.fmtMarks(result.total_marks) }}</div>
             <div class="text-secondary">out of {{ result.exam.maximum_marks }} ({{ result.percentage }}%)</div>
             <div v-if="result.is_absent" class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle mt-1">Marked absent</div>
             <hr>
