@@ -1,0 +1,20 @@
+# Render's free plan puts the app to sleep after 15 idle minutes, which also
+# stops Celery beat. This wakes it only around the scheduled jobs, so the
+# workspace's free instance hours are not spent on keeping it up all day.
+# GitHub cron is UTC and may run a few minutes late, hence the 10-minute pings.
+name: Wake app for scheduled jobs
+
+on:
+  schedule:
+    # Daily reminder at 18:00 IST (12:30 UTC): ping 17:30-18:20 IST.
+    - cron: "*/10 12 * * *"
+    # Monthly report at 08:00 IST on the 1st (02:30 UTC): ping 07:30-08:20 IST.
+    - cron: "*/10 2 1 * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: curl -fsS -m 120 https://emp-portal-1i4w.onrender.com/health
