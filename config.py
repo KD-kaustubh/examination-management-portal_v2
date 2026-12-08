@@ -14,10 +14,12 @@ class Config:
     JWT_SECRET_KEY = os.environ.get("JWT_SECRET_KEY") or SECRET_KEY
     JWT_ACCESS_TOKEN_EXPIRES = timedelta(hours=int(os.environ.get("JWT_EXPIRES_HOURS", "8")))
 
-    # Left as None so create_app() can place the SQLite file in app.instance_path.
-    SQLALCHEMY_DATABASE_URI = None
+    # DATABASE_URL (e.g. Postgres when deployed); unset means a SQLite file in app.instance_path.
+    SQLALCHEMY_DATABASE_URI = os.environ.get("DATABASE_URL") or None
     DATABASE_FILENAME = os.environ.get("DATABASE_FILENAME", "emp.sqlite3")
     SQLALCHEMY_TRACK_MODIFICATIONS = False
+    # A hosted Postgres (Neon) closes idle connections when it suspends; test each before use.
+    SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True}
 
     # Times are stored as naive UTC; the API and pages use this fixed offset.
     TIMEZONE_OFFSET_MINUTES = int(os.environ.get("TIMEZONE_OFFSET_MINUTES", "330"))

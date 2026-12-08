@@ -382,6 +382,7 @@ class Booking(db.Model):
             "examination_id",
             unique=True,
             sqlite_where=text(ACTIVE_BOOKING_SQL),
+            postgresql_where=text(ACTIVE_BOOKING_SQL),
         ),
     )
 

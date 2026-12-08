@@ -53,14 +53,21 @@ def booking_block_reason(student, slot):
     return slot_unavailable_reason(slot)
 
 
+def _lock_slot(slot):
+    """Postgres: hold the slot row until commit so seat counts are taken one at a time (no-op on SQLite)."""
+    db.session.query(ExaminationSlot.id).filter_by(id=slot.id).with_for_update().one()
+
+
 def _commit_seat(slot, full_message="This slot is full."):
     """Commit a booking change after rechecking the seat count.
 
     The count runs inside the same transaction, after our own write. SQLite
-    allows one writer at a time, so a booking committed by another request is
-    included here and a seat can never be oversold.
+    allows one writer at a time; on Postgres the slot row lock does the same,
+    so a booking committed by another request is included here and a seat
+    can never be oversold.
     """
     try:
+        _lock_slot(slot)
         db.session.flush()
         if slot.active_booking_count() > slot.capacity:
             db.session.rollback()
@@ -203,6 +210,7 @@ def fill_from_waitlist(slot):
     if (booking_open_block_reason(slot.examination) or slot.status not in OPEN_SLOT_STATUSES
             or not slot.examiner.is_active or slot_has_started(slot)):
         return []
+    _lock_slot(slot)
     booked = []
     for entry in WaitlistEntry.query.filter_by(slot_id=slot.id).order_by(WaitlistEntry.id).all():
         if slot.available_seats() == 0:

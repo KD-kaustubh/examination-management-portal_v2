@@ -10,7 +10,7 @@ import re
 from datetime import datetime, timedelta
 
 from flask import current_app
-from sqlalchemy import func
+from sqlalchemy import func, literal_column
 from sqlalchemy.exc import IntegrityError
 
 from backend.models import User, db, utcnow
@@ -58,8 +58,12 @@ def local_midnight_utc(day):
 
 
 def local_date_sql(column):
-    """SQLite date() of a UTC column, shifted to the local calendar day."""
-    return func.date(column, f"{current_app.config['TIMEZONE_OFFSET_MINUTES']:+d} minutes")
+    """"YYYY-MM-DD" of a UTC column, shifted to the local calendar day."""
+    offset = current_app.config["TIMEZONE_OFFSET_MINUTES"]
+    if db.engine.dialect.name == "postgresql":
+        # Literals, not bound parameters: Postgres must see the same expression in SELECT and GROUP BY.
+        return func.to_char(column + literal_column(f"interval '{offset:d} minutes'"), literal_column("'YYYY-MM-DD'"))
+    return func.date(column, f"{offset:+d} minutes")
 
 
 def iso_local(value):

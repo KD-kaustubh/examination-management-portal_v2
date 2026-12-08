@@ -1,0 +1,73 @@
+# Render Blueprint: one free web service (Flask + Celery worker + beat, see
+# start.sh) and one free Key Value (Redis) instance. The database is Postgres
+# on Neon and email goes to the Mailtrap sandbox; their values are entered in
+# the Render dashboard (sync: false), never committed.
+services:
+  - type: web
+    name: emp-portal
+    runtime: python
+    plan: free
+    region: singapore
+    buildCommand: pip install -r requirements.txt
+    startCommand: bash start.sh
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.10
+      - key: SECRET_KEY
+        generateValue: true
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: emp-redis
+          property: connectionString
+      - key: CELERY_BROKER_URL
+        fromService:
+          type: keyvalue
+          name: emp-redis
+          property: connectionString
+      - key: CELERY_RESULT_BACKEND
+        fromService:
+          type: keyvalue
+          name: emp-redis
+          property: connectionString
+      - key: CELERY_TIMEZONE
+        value: Asia/Kolkata
+      - key: TIMEZONE_OFFSET_MINUTES
+        value: "330"
+      - key: TIMEZONE_NAME
+        value: IST
+      - key: ADMIN_NAME
+        value: Administrator
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: MAIL_SERVER
+        value: sandbox.smtp.mailtrap.io
+      # Render's free plan blocks ports 25, 465 and 587.
+      - key: MAIL_PORT
+        value: "2525"
+      - key: MAIL_USE_TLS
+        value: "1"
+      - key: MAIL_USERNAME
+        sync: false
+      - key: MAIL_PASSWORD
+        sync: false
+      - key: MAIL_DEFAULT_SENDER
+        value: EMP <no-reply@emp.local>
+      - key: APP_BASE_URL
+        sync: false
+
+  - type: keyvalue
+    name: emp-redis
+    plan: free
+    region: singapore
+    # Never evict queued Celery tasks; cached entries expire on their own.
+    maxmemoryPolicy: noeviction
+    # Reachable only from services in this Render account.
+    ipAllowList: []

@@ -241,6 +241,28 @@ python -m flask run-job report --month 2026-09
 
 (or use the buttons on the Admin dashboard, which go through the worker).
 
+## Deployment (free: Render + Neon + Mailtrap)
+
+`render.yaml` is a Render Blueprint for one free web service and one free
+Key Value (Redis) instance. The free plan has no background workers, so
+`start.sh` runs the Celery worker with beat embedded (`-B`) next to gunicorn
+in the same container.
+
+- **Database:** Postgres on Neon (free). Set `DATABASE_URL` to its
+  connection string; tables and the Admin are created on first start. The
+  Render disk is wiped on every restart, so SQLite is not used there.
+- **Email:** the Mailtrap sandbox (`sandbox.smtp.mailtrap.io`, port 2525)
+  catches every email in one online inbox, like Mailpit. Render's free plan
+  blocks SMTP ports 25, 465 and 587.
+- **Staying awake:** a free service sleeps after 15 minutes without traffic,
+  which also stops the scheduled jobs. An uptime monitor pinging `/health`
+  every 5 minutes keeps it running.
+
+Steps: create the Neon database and the Mailtrap inbox, then in Render choose
+*New → Blueprint* with this repository and fill in the values marked
+`sync: false` (`DATABASE_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`,
+`MAIL_USERNAME`, `MAIL_PASSWORD`, `APP_BASE_URL`).
+
 ## Environment variables
 
 | Variable | Default | Purpose |
@@ -248,6 +270,7 @@ python -m flask run-job report --month 2026-09
 | `SECRET_KEY`, `JWT_SECRET_KEY` | dev-only values | Signing keys. **Set real values.** |
 | `JWT_EXPIRES_HOURS` | `8` | Token lifetime |
 | `DATABASE_FILENAME` | `emp.sqlite3` | SQLite file inside `instance/` |
+| `DATABASE_URL` | – | Database URL (e.g. Neon Postgres); replaces the SQLite file |
 | `TIMEZONE_OFFSET_MINUTES`, `TIMEZONE_NAME` | `330`, `IST` | Local time for windows and slots |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` | – | Initial Admin for `init-db` |
 | `REDIS_URL` | `redis://127.0.0.1:6379/0` | Cache (`memory://` for an in-process cache) |
