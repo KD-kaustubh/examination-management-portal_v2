@@ -4,6 +4,7 @@ SQLAlchemy==2.1.6
 Flask-JWT-Extended==4.7.1
 redis==5.2.1
 celery==5.4.0
+kombu==5.4.2
 gunicorn==23.0.0
 psycopg[binary]==3.2.3
 python-dotenv==1.2.4
