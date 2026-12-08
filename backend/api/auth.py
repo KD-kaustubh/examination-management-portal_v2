@@ -1,6 +1,6 @@
 """Login, student registration, profile and logout."""
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, current_app, jsonify, request
 from flask_jwt_extended import create_access_token, current_user, get_jwt
 from sqlalchemy.exc import IntegrityError
 
@@ -69,7 +69,10 @@ def login():
     payload.raise_if_errors()
 
     cache = get_cache()
-    attempts_key = f"emp:login:{email}:{request.remote_addr}"
+    # Behind a proxy remote_addr is the proxy, shared by every client.
+    header = current_app.config["CLIENT_IP_HEADER"]
+    client = (header and request.headers.get(header)) or request.remote_addr
+    attempts_key = f"emp:login:{email}:{client}"
     if int(cache.call("get", attempts_key) or 0) >= LOGIN_ATTEMPTS:
         raise ApiError(f"Too many failed attempts. Try again in {LOGIN_PAUSE_SECONDS // 60} minutes.", 429)
     user = User.query.filter_by(email=email).first()

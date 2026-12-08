@@ -281,7 +281,7 @@ Steps: create the Neon database and the Mailtrap inbox, then in Render choose
 | `MAIL_SERVER`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_USE_TLS`, `MAIL_DEFAULT_SENDER` | localhost:1025 | SMTP |
 | `MAIL_SUPPRESS_SEND` | `0` | `1` = don't send emails |
 | `APP_BASE_URL` | `http://127.0.0.1:5000` | Links inside emails |
-| `PROXY_FIX_HOPS` | `0` | Proxies in front of the app (`1` on Render), so the login limit sees the real client address |
+| `CLIENT_IP_HEADER` | – | Header with the real client address, set by the proxy in front of the app (`True-Client-IP` on Render), so the login limit is per client |
 
 ## Rules enforced by the API
 

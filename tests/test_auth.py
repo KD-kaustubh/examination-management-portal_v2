@@ -177,18 +177,18 @@ def test_login_is_blocked_after_five_failures(client, users):
 
 def test_failed_logins_behind_a_proxy_do_not_lock_out_other_clients(monkeypatch):
     # When deployed, every request arrives through the host's proxy; the limit must key on the real client.
-    monkeypatch.setattr(TestConfig, "PROXY_FIX_HOPS", 1)
+    monkeypatch.setattr(TestConfig, "CLIENT_IP_HEADER", "True-Client-IP")
     app = create_app(TestConfig)
     with app.app_context():
         db.session.add(User(name="Stu", email="student@example.com", password=PASSWORD, role="student"))
         db.session.commit()
     client = app.test_client()
-    attacker = {"X-Forwarded-For": "203.0.113.5"}
+    attacker = {"True-Client-IP": "203.0.113.5"}
     for _ in range(5):
         client.post("/api/auth/login", headers=attacker, json={"email": "student@example.com", "password": "wrong"})
     blocked = client.post("/api/auth/login", headers=attacker, json={"email": "student@example.com", "password": PASSWORD})
     assert blocked.status_code == 429
-    owner = {"X-Forwarded-For": "198.51.100.7"}
+    owner = {"True-Client-IP": "198.51.100.7"}
     assert client.post("/api/auth/login", headers=owner, json={"email": "student@example.com", "password": PASSWORD}).status_code == 200
 
 

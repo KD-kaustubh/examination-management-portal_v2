@@ -62,9 +62,9 @@ services:
         value: EMP <no-reply@emp.local>
       - key: APP_BASE_URL
         sync: false
-      # Render's proxy sits in front of the app; see PROXY_FIX_HOPS in config.py.
-      - key: PROXY_FIX_HOPS
-        value: "1"
+      # Render passes X-Forwarded-For through unfiltered; see CLIENT_IP_HEADER in config.py.
+      - key: CLIENT_IP_HEADER
+        value: True-Client-IP
 
   - type: keyvalue
     name: emp-redis

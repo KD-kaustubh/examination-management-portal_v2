@@ -1,7 +1,6 @@
 import os
 
 from flask import Flask, jsonify, render_template, send_from_directory
-from werkzeug.middleware.proxy_fix import ProxyFix
 
 from backend.api import register_api
 from backend.auth import jwt
@@ -18,10 +17,6 @@ def create_app(config_class=Config):
     # The default key is public (it is in the repo), so anyone could sign an Admin token with it.
     if not (app.debug or app.testing) and DEV_SECRET_KEY in (app.config["SECRET_KEY"], app.config["JWT_SECRET_KEY"]):
         raise RuntimeError("Set SECRET_KEY and JWT_SECRET_KEY in .env (or turn on FLASK_DEBUG for local development).")
-
-    # Behind a proxy, take the client address from X-Forwarded-For (the login limit is per client).
-    if app.config["PROXY_FIX_HOPS"]:
-        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=app.config["PROXY_FIX_HOPS"])
 
     os.makedirs(app.instance_path, exist_ok=True)
     if not app.config.get("SQLALCHEMY_DATABASE_URI"):
