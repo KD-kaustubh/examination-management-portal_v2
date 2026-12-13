@@ -169,7 +169,7 @@ def build_charts():
         .join(Course, Examination.course_id == Course.id)
         .join(Booking, Booking.examination_id == Examination.id)
         .filter(Booking.status != BOOKING_CANCELLED)
-        .group_by(Examination.id)
+        .group_by(Examination.id, Course.id)  # Postgres needs every selected table grouped
         .order_by(func.count(Booking.id).desc())
         .limit(8)
         .all()

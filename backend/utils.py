@@ -237,16 +237,20 @@ def field_error(name, message, status=400):
     return ApiError(message, status, {name: message})
 
 
+# Ids are 32-bit integer columns in Postgres; a larger number can never match a row.
+MAX_ID = 2**31 - 1
+
+
 def id_arg(args, name):
     """A numeric id from the query string, or None when absent.
 
-    Anything that is not a sensible id (letters, 19+ digits) becomes 0, which
-    matches nothing; SQLite cannot even compare integers that large.
+    Anything that is not a sensible id (letters, or larger than an id column
+    holds) becomes 0, which matches nothing; the database would reject it.
     """
     value = (args.get(name) or "").strip()
     if not value:
         return None
-    return int(value) if value.isdigit() and len(value) <= 18 else 0
+    return int(value) if value.isdigit() and int(value) <= MAX_ID else 0
 
 
 def query_text(args, name="q"):

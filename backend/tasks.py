@@ -197,7 +197,7 @@ def monthly_stats(month):
         .join(ExaminationSlot, Booking.slot_id == ExaminationSlot.id)
         .outerjoin(Evaluation, (Evaluation.booking_id == Booking.id) & (Evaluation.status != "draft"))
         .filter(in_month, Booking.status == BOOKING_COMPLETED)
-        .group_by(Examination.id)
+        .group_by(Examination.id, Course.id)  # Postgres needs every selected table grouped
         .order_by(Course.code, Examination.name)
         .all()
     )

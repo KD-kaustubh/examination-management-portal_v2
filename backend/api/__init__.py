@@ -6,7 +6,7 @@ Every error is returned as {"error": message, "errors": {field: message}}.
 from flask import Blueprint, jsonify, request
 from werkzeug.exceptions import HTTPException
 
-from backend.utils import ApiError
+from backend.utils import MAX_ID, ApiError
 
 api = Blueprint("api", __name__, url_prefix="/api")
 
@@ -48,7 +48,11 @@ def register_api(app):
             return jsonify(error=exc.description), exc.code
         return exc
 
-    # <int:id> URLs accept any length, but SQLite cannot compare huge integers.
-    @app.errorhandler(OverflowError)
-    def _huge_id(exc):
-        return jsonify(error="Not found."), 404
+    # <int:id> URLs accept any length, but no id column can hold a huge number:
+    # SQLite overflows and Postgres refuses it, so answer 404 before querying.
+    @app.before_request
+    def _huge_id():
+        if request.path.startswith("/api/") and any(
+            isinstance(v, int) and v > MAX_ID for v in (request.view_args or {}).values()
+        ):
+            return jsonify(error="Not found."), 404
