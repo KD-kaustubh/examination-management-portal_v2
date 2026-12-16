@@ -1,5 +1,6 @@
 """Redis cache helpers and Celery jobs (run eagerly in tests)."""
 
+import smtplib
 from datetime import date, datetime, timedelta
 
 import pytest
@@ -173,3 +174,46 @@ def test_monthly_report_uses_local_month(app, users, setup_exam, book):
         db.session.commit()
         assert tasks.monthly_stats(date(2026, 1, 1))["new_bookings"] == 0
         assert tasks.monthly_stats(date(2026, 2, 1))["new_bookings"] == 1
+
+
+def failing_mail(monkeypatch, fails):
+    """Make send_email refuse the addresses `fails` accepts; returns every address tried."""
+    tried = []
+
+    def send(to, *args, **kwargs):
+        tried.append(to)
+        if fails(to):
+            raise smtplib.SMTPRecipientsRefused({to: (550, b"no such mailbox")})
+
+    monkeypatch.setattr(tasks, "send_email", send)
+    return tried
+
+
+def test_one_failed_email_does_not_stop_the_others(app, client, admin_h, setup_exam, book, monkeypatch):
+    ids = setup_exam(status="closed", slots=[("examiner", 1, "10:00", 2)])
+    bookings = [book(ids["slots"][0], key) for key in ("student", "student2")]
+    tried = failing_mail(monkeypatch, lambda to: to == "student@example.com")
+    with app.app_context():
+        assert tasks.send_daily_reminders.apply().get() == {"students": 1, "bookings": 1}
+        # Only the student who got the email is marked, so the other is tried again next time.
+        assert [db.session.get(Booking, b).reminder_sent_on is None for b in bookings] == [True, False]
+        assert tasks.send_slot_change_emails.apply(args=[ids["slots"][0]]).get() == 1
+
+        for booking_id in bookings:
+            booking = db.session.get(Booking, booking_id)
+            db.session.add(Evaluation(booking=booking, examiner_id=booking.slot.examiner_id, status="published",
+                                      total_marks=50, published_at=utcnow()))
+        booking.examination.results_published = True
+        db.session.commit()
+        assert tasks.send_result_emails.apply(args=[ids["exam"]]).get() == 1
+    assert tried == ["student@example.com", "student2@example.com"] * 3
+
+
+def test_batch_stops_when_the_mail_server_is_down(app, client, admin_h, monkeypatch):
+    monkeypatch.setattr(tasks, "_broker_down_until", float("inf"))  # no worker: emails go out in the request
+    tried = failing_mail(monkeypatch, lambda to: True)
+    rows = "\n".join(f"Student {i},s{i}@example.com" for i in range(10))
+    response = client.post("/api/admin/students/import", headers=admin_h, json={"csv": f"name,email\n{rows}"})
+    assert response.status_code == 201 and response.get_json()["created"] == 10
+    assert "10 welcome email(s) could not be sent" in response.get_json()["message"]
+    assert len(tried) == tasks.MAX_FAILED_EMAILS_IN_A_ROW

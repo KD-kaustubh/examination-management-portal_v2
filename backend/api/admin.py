@@ -741,10 +741,13 @@ def import_students():
     db.session.add_all(students)
     commit_or_error("Could not import the students")
     ids = [s.id for s in students]
+    message = f"{len(ids)} student(s) imported. Each was emailed a temporary password."
     if queue_task(send_welcome_emails, ids) is None:
-        send_welcome_emails(ids)  # no worker: send them now so the students can still log in
+        failed = len(ids) - send_welcome_emails(ids)  # no worker: send them now so the students can still log in
+        if failed:
+            message = f"{len(ids)} student(s) imported, but {failed} welcome email(s) could not be sent."
     invalidate_stats()
-    return jsonify(message=f"{len(ids)} student(s) imported. Each was emailed a temporary password.", created=len(ids)), 201
+    return jsonify(message=message, created=len(ids)), 201
 
 
 @admin_api.patch("/students/<int:user_id>/active")

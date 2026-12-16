@@ -19,6 +19,7 @@ from backend.models import (
     db,
     utcnow,
 )
+from backend.services.bookings import lock_slots
 from backend.services.windows import slot_creation_block_reason, slot_has_started
 from backend.utils import ApiError, commit_or_error, display_local, field_error, not_found, now_local, utc_to_local
 
@@ -115,6 +116,8 @@ def validate_slot(exam, slot, examiner_id, values, admin=False):
 
 
 def save_slot(exam, slot, examiner_id, values, admin=False):
+    if slot.id is not None:
+        lock_slots(slot)  # nobody can book while the new capacity is checked
     validate_slot(exam, slot, examiner_id, values, admin=admin)
     slot.examination_id = exam.id
     slot.examiner_id = examiner_id
@@ -191,6 +194,7 @@ def remove_slot(slot):
     A slot with active bookings is never removed, so no student is stranded.
     Returns "deleted" or "cancelled".
     """
+    lock_slots(slot)
     if slot.status == SLOT_CANCELLED:
         raise ApiError("This slot is already cancelled.", 409)
     if slot.status == SLOT_COMPLETED:

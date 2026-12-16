@@ -91,6 +91,31 @@ def notice(to, subject, heading, paragraphs, rows=None, link=None, attachments=(
     return send_email(to, subject, html, attachments=attachments)
 
 
+MAX_FAILED_EMAILS_IN_A_ROW = 3
+
+
+def send_each(items, send):
+    """Call send(item) for every item; returns the items whose email went out.
+
+    A failed email is logged and skipped, so it does not cost the others theirs. Several
+    failures in a row mean the mail server is down, and each can wait for a timeout, so stop.
+    """
+    items, sent, failed = list(items), [], 0
+    for item in items:
+        try:
+            send(item)
+        except OSError as exc:  # includes every smtplib error
+            log.warning("An email in a batch failed: %s", exc)
+            failed += 1
+            if failed == MAX_FAILED_EMAILS_IN_A_ROW:
+                log.error("Mail server unavailable; sent %d of %d emails.", len(sent), len(items))
+                break
+        else:
+            sent.append(item)
+            failed = 0
+    return sent
+
+
 # a. Daily reminder
 
 
@@ -115,8 +140,7 @@ def send_daily_reminders():
             continue
         per_student.setdefault(booking.student_id, []).append(booking)
 
-    sent = 0
-    for bookings_for_student in per_student.values():
+    def send(bookings_for_student):
         student = bookings_for_student[0].student
         items = [
             {
@@ -138,9 +162,10 @@ def send_daily_reminders():
         for b in bookings_for_student:
             b.reminder_sent_on = today
         db.session.commit()
-        sent += 1
-    log.info("Daily reminders sent to %d student(s).", sent)
-    return {"students": sent, "bookings": sum(len(v) for v in per_student.values())}
+
+    sent = send_each(per_student.values(), send)
+    log.info("Daily reminders sent to %d student(s).", len(sent))
+    return {"students": len(sent), "bookings": sum(len(v) for v in sent)}
 
 
 # b. Monthly report
@@ -333,13 +358,13 @@ def send_result_emails(exam_id):
     exam = db.session.get(Examination, exam_id)
     if exam is None or not exam.results_published:
         return 0
-    sent = 0
     evaluations = (
         Evaluation.query.join(Booking, Evaluation.booking_id == Booking.id)
         .filter(Booking.examination_id == exam.id, Evaluation.status == "published")
         .all()
     )
-    for evaluation in evaluations:
+
+    def send(evaluation):
         student = evaluation.booking.student
         notice(
             student.email, f"Results published: {exam.name}", "Your result is available",
@@ -349,8 +374,8 @@ def send_result_emails(exam_id):
                   ("Remarks", evaluation.remarks or "—")],
             link=app_url(f"/student/results/{evaluation.id}"),
         )
-        sent += 1
-    return sent
+
+    return len(send_each(evaluations, send))
 
 
 def _ics_text(value):
@@ -397,7 +422,7 @@ def send_welcome_emails(user_ids):
 
     The password is made here, so it never travels through the broker.
     """
-    for user in User.query.filter(User.id.in_(user_ids)).order_by(User.id):
+    def send(user):
         password = secrets.token_urlsafe(9)
         user.set_password(password)
         db.session.commit()
@@ -408,7 +433,8 @@ def send_welcome_emails(user_ids):
             rows=[("Email", user.email), ("Temporary password", password)],
             link=app_url("/login"),
         )
-    return len(user_ids)
+
+    return len(send_each(User.query.filter(User.id.in_(user_ids)).order_by(User.id), send))
 
 
 BOOKING_SUBJECTS = {
@@ -446,10 +472,8 @@ def send_slot_change_emails(slot_id):
     slot = db.session.get(ExaminationSlot, slot_id)
     if slot is None:
         return 0
-    sent = 0
-    for booking in slot.bookings:
-        if booking.status != BOOKING_BOOKED:
-            continue
+
+    def send(booking):
         notice(
             booking.student.email, f"Slot updated: {slot.examination.name}", "Your examination slot has changed",
             [f"Hi {booking.student.name}. The Admin has updated your examination slot. Please note the details below."],
@@ -458,5 +482,5 @@ def send_slot_change_emails(slot_id):
             link=app_url("/student/bookings"),
             attachments=[invite_attachment(booking)],
         )
-        sent += 1
-    return sent
+
+    return len(send_each([b for b in slot.bookings if b.status == BOOKING_BOOKED], send))

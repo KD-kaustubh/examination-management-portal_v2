@@ -100,9 +100,9 @@ def test_slots_are_locked_before_anything_is_written(app, client, admin_h, stude
         elif str(compiled).startswith(("INSERT", "UPDATE", "DELETE")):
             steps.append("write")
 
-    def steps_of(url, headers, **body):
+    def steps_of(url, headers, method="post", **body):
         steps.clear()
-        response = client.post(url, json=body, headers=headers)
+        response = getattr(client, method)(url, json=body, headers=headers)
         assert response.status_code in (200, 201), response.get_json()
         return response.get_json(), [s for i, s in enumerate(steps) if i == 0 or s != "write"]
 
@@ -115,9 +115,14 @@ def test_slots_are_locked_before_anything_is_written(app, client, admin_h, stude
         booking = data["booking"]["id"]
         assert steps_of(f"/api/admin/bookings/{booking}/reschedule", admin_h, slot_id=second)[1] == [
             [first, second], [first, second]]  # the move, then filling the old slot from its waitlist
-        steps_of(f"/api/student/slots/{second}/waitlist", student2_h)
+        assert steps_of(f"/api/student/slots/{second}/waitlist", student2_h)[1] == [[second]]
         assert steps_of(f"/api/student/bookings/{booking}/cancel", student_h)[1] == [
             [first, second], [first, second]]  # the cancellation, then the waitlist
+        slot = client.get(f"/api/admin/slots/{first}", headers=admin_h).get_json()["slot"]
+        changes = {key: slot[key] for key in ("exam_date", "start_time", "end_time")}
+        assert steps_of(f"/api/admin/slots/{first}", admin_h, "put", capacity=2, **changes)[1] == [
+            [first], [first, second]]  # the new capacity, then the waitlist
+        assert steps_of(f"/api/admin/slots/{first}", admin_h, "delete")[1] == [[first]]
     finally:
         event.remove(engine, "before_execute", record)
     with app.app_context():

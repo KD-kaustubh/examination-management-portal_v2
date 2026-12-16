@@ -53,16 +53,17 @@ def booking_block_reason(student, slot):
     return slot_unavailable_reason(slot)
 
 
-def _lock_slots(*slots):
+def lock_slots(*slots):
     """Postgres: hold the slot rows until commit so seat counts are taken one at a time (no-op on SQLite).
 
     Call this before checking the rules and before any write, or simultaneous requests can
     deadlock: writing a booking already takes a shared lock on its slot. Several slots are
     always locked in id order. The slots are also reloaded, as they may have changed meanwhile.
+    Returns the slots that still exist.
     """
     ids = sorted(slot.id for slot in slots)
     try:
-        ExaminationSlot.query.filter(ExaminationSlot.id.in_(ids)).order_by(
+        return ExaminationSlot.query.filter(ExaminationSlot.id.in_(ids)).order_by(
             ExaminationSlot.id).populate_existing().with_for_update().all()
     except OperationalError:
         db.session.rollback()
@@ -71,7 +72,7 @@ def _lock_slots(*slots):
 
 def _lock_exam_slots(slot):
     """For changes that can touch other slots or students of the examination."""
-    _lock_slots(*slot.examination.slots)
+    lock_slots(*slot.examination.slots)
 
 
 def _commit_seat(slot, old_slot=None):
@@ -104,7 +105,8 @@ def _commit_seat(slot, old_slot=None):
 
 
 def book_slot(student, slot):
-    _lock_slots(slot)
+    if not lock_slots(slot):
+        raise not_found("Slot")  # removed while this request waited
     reason = booking_block_reason(student, slot)
     if reason:
         raise ApiError(reason, 409)
@@ -192,6 +194,7 @@ def waitlist_position(entry):
 
 
 def join_waitlist(student, slot):
+    lock_slots(slot)  # or a seat freed right now would go unnoticed
     reason = booking_open_block_reason(slot.examination)
     if reason:
         raise ApiError(reason, 409)
