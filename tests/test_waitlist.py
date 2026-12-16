@@ -1,5 +1,8 @@
 """Waitlist on full slots: join, leave, and automatic booking when a seat frees up."""
 
+from sqlalchemy import event
+from sqlalchemy.dialects import postgresql
+
 from backend.models import Booking, WaitlistEntry, db
 
 
@@ -81,3 +84,30 @@ def test_waitlist_listed_on_bookings_page(client, student_h, setup_exam, book):
     join(client, student_h, ids["slots"][0])
     waitlist = client.get("/api/student/bookings", headers=student_h).get_json()["waitlist"]
     assert [(w["slot"]["id"], w["position"]) for w in waitlist] == [(ids["slots"][0], 1)]
+
+
+def test_slots_are_locked_before_the_booking_is_written(app, client, admin_h, student_h, setup_exam):
+    # On Postgres, writing the booking first makes simultaneous requests deadlock. SQLite
+    # has no row locks, so this checks the order of the statements.
+    ids = setup_exam(slots=[("examiner", 3, "10:00", 1), ("examiner2", 3, "12:00", 1)])
+    steps = []
+
+    def record(conn, statement, *args):
+        sql = str(statement.compile(dialect=postgresql.dialect()))
+        if "FOR UPDATE" in sql:
+            steps.append("lock")
+        elif sql.startswith(("INSERT INTO bookings", "UPDATE bookings", "UPDATE examination_slots")):
+            steps.append("write")
+
+    with app.app_context():
+        engine = db.engine
+    event.listen(engine, "before_execute", record)
+    try:
+        booked = client.post(f"/api/student/slots/{ids['slots'][0]}/book", headers=student_h)
+        assert booked.status_code == 201 and steps[:2] == ["lock", "write"]
+        steps.clear()
+        url = f"/api/admin/bookings/{booked.get_json()['booking']['id']}/reschedule"
+        moved = client.post(url, json={"slot_id": ids["slots"][1]}, headers=admin_h)
+        assert moved.status_code == 200 and steps[:2] == ["lock", "write"]
+    finally:
+        event.remove(engine, "before_execute", record)
