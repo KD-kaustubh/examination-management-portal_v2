@@ -56,30 +56,37 @@ def booking_block_reason(student, slot):
 def _lock_slots(*slots):
     """Postgres: hold the slot rows until commit so seat counts are taken one at a time (no-op on SQLite).
 
-    The lock must come before the booking is written: the write takes a shared lock on its
-    slot, and two requests that both hold one and then want this lock deadlock. So pending
-    changes are not flushed here, and several slots are always locked in id order.
+    Call this before checking the rules and before any write, or simultaneous requests can
+    deadlock: writing a booking already takes a shared lock on its slot. Several slots are
+    always locked in id order. The slots are also reloaded, as they may have changed meanwhile.
     """
-    ids = [slot.id for slot in slots]
-    with db.session.no_autoflush:
-        db.session.query(ExaminationSlot.id).filter(ExaminationSlot.id.in_(ids)).order_by(
-            ExaminationSlot.id).with_for_update().all()
+    ids = sorted(slot.id for slot in slots)
+    try:
+        ExaminationSlot.query.filter(ExaminationSlot.id.in_(ids)).order_by(
+            ExaminationSlot.id).populate_existing().with_for_update().all()
+    except OperationalError:
+        db.session.rollback()
+        raise ApiError("The portal is busy right now. Please try again.", 503)
 
 
-def _commit_seat(slot, old_slot=None, full_message="This slot is full."):
-    """Commit a pending booking change (leaving `old_slot`, if given) after rechecking the seat count.
+def _lock_exam_slots(slot):
+    """For changes that can touch other slots or students of the examination."""
+    _lock_slots(*slot.examination.slots)
 
-    The count runs inside the same transaction, after our own write. SQLite
+
+def _commit_seat(slot, old_slot=None):
+    """Commit a booking change (leaving `old_slot`, if given) after rechecking the seat count.
+
+    The slots must be locked already. The count runs inside the same transaction, after our own write. SQLite
     allows one writer at a time; on Postgres the slot row lock does the same,
     so a booking committed by another request is included here and a seat
     can never be oversold.
     """
     try:
-        _lock_slots(slot, *([old_slot] if old_slot else []))
         db.session.flush()
         if slot.active_booking_count() > slot.capacity:
             db.session.rollback()
-            raise ApiError(full_message, 409)
+            raise ApiError("This slot is full.", 409)
         slot.refresh_status()
         if old_slot:
             old_slot.refresh_status()
@@ -97,6 +104,7 @@ def _commit_seat(slot, old_slot=None, full_message="This slot is full."):
 
 
 def book_slot(student, slot):
+    _lock_slots(slot)
     reason = booking_block_reason(student, slot)
     if reason:
         raise ApiError(reason, 409)
@@ -122,6 +130,8 @@ def cancellation_block_reason(booking):
 
 
 def cancel_booking(booking, check_rules=True):
+    _lock_exam_slots(booking.slot)
+    db.session.refresh(booking)
     if check_rules:
         reason = cancellation_block_reason(booking)
         if reason:
@@ -152,6 +162,8 @@ def reschedule_booking(booking, target):
 
     The booking window is ignored, since this is for exceptional cases.
     """
+    _lock_exam_slots(booking.slot)
+    db.session.refresh(booking)
     reason = reschedule_block_reason(booking, target)
     if reason:
         raise ApiError(reason, 409)
@@ -218,7 +230,8 @@ def fill_from_waitlist(slot):
     if (booking_open_block_reason(slot.examination) or slot.status not in OPEN_SLOT_STATUSES
             or not slot.examiner.is_active or slot_has_started(slot)):
         return []
-    _lock_slots(slot)
+    # All slots: a waiting student may be getting booked in another slot of this examination right now.
+    _lock_exam_slots(slot)
     booked = []
     for entry in WaitlistEntry.query.filter_by(slot_id=slot.id).order_by(WaitlistEntry.id).all():
         if slot.available_seats() == 0:
@@ -231,7 +244,6 @@ def fill_from_waitlist(slot):
         # Also removes this entry: the student is booked (now or already) for this examination.
         drop_waitlist(student_id, slot.examination_id)
         db.session.flush()
-    if booked:
-        slot.refresh_status()
-        db.session.commit()
+    slot.refresh_status()
+    db.session.commit()  # also releases the locks when nobody was booked
     return booked

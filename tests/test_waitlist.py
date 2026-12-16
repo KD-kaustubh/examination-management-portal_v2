@@ -86,28 +86,39 @@ def test_waitlist_listed_on_bookings_page(client, student_h, setup_exam, book):
     assert [(w["slot"]["id"], w["position"]) for w in waitlist] == [(ids["slots"][0], 1)]
 
 
-def test_slots_are_locked_before_the_booking_is_written(app, client, admin_h, student_h, setup_exam):
-    # On Postgres, writing the booking first makes simultaneous requests deadlock. SQLite
-    # has no row locks, so this checks the order of the statements.
+def test_slots_are_locked_before_anything_is_written(app, client, admin_h, student_h, student2_h, setup_exam):
+    # On Postgres, writing first or locking in different orders makes simultaneous requests
+    # deadlock. SQLite has no row locks, so this checks which slots are locked, and when.
     ids = setup_exam(slots=[("examiner", 3, "10:00", 1), ("examiner2", 3, "12:00", 1)])
+    first, second = ids["slots"]
     steps = []
 
     def record(conn, statement, *args):
-        sql = str(statement.compile(dialect=postgresql.dialect()))
-        if "FOR UPDATE" in sql:
-            steps.append("lock")
-        elif sql.startswith(("INSERT INTO bookings", "UPDATE bookings", "UPDATE examination_slots")):
+        compiled = statement.compile(dialect=postgresql.dialect())
+        if "FOR UPDATE" in str(compiled):
+            steps.append(next(v for v in compiled.params.values() if isinstance(v, list)))
+        elif str(compiled).startswith(("INSERT", "UPDATE", "DELETE")):
             steps.append("write")
+
+    def steps_of(url, headers, **body):
+        steps.clear()
+        response = client.post(url, json=body, headers=headers)
+        assert response.status_code in (200, 201), response.get_json()
+        return response.get_json(), [s for i, s in enumerate(steps) if i == 0 or s != "write"]
 
     with app.app_context():
         engine = db.engine
     event.listen(engine, "before_execute", record)
     try:
-        booked = client.post(f"/api/student/slots/{ids['slots'][0]}/book", headers=student_h)
-        assert booked.status_code == 201 and steps[:2] == ["lock", "write"]
-        steps.clear()
-        url = f"/api/admin/bookings/{booked.get_json()['booking']['id']}/reschedule"
-        moved = client.post(url, json={"slot_id": ids["slots"][1]}, headers=admin_h)
-        assert moved.status_code == 200 and steps[:2] == ["lock", "write"]
+        data, locked = steps_of(f"/api/student/slots/{first}/book", student_h)
+        assert locked == [[first]]
+        booking = data["booking"]["id"]
+        assert steps_of(f"/api/admin/bookings/{booking}/reschedule", admin_h, slot_id=second)[1] == [
+            [first, second], [first, second]]  # the move, then filling the old slot from its waitlist
+        steps_of(f"/api/student/slots/{second}/waitlist", student2_h)
+        assert steps_of(f"/api/student/bookings/{booking}/cancel", student_h)[1] == [
+            [first, second], [first, second]]  # the cancellation, then the waitlist
     finally:
         event.remove(engine, "before_execute", record)
+    with app.app_context():
+        assert Booking.query.filter_by(slot_id=second, status="booked").count() == 1
